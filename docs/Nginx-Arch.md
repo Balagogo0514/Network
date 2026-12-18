@@ -73,6 +73,8 @@
 
 ### 2.6 同時連線數怎麼估算
 
+![Nginx 怎麼同時撐很多連線：很多客戶端同時連進來，由多個 worker 行程分攤；每個 worker 以事件迴圈處理連線，Linux 上用 epoll，連線額度由 worker_connections 決定，預設 512，且包含與後端的連線（官方）；同時連線上限約為 worker_processes 乘以 worker_connections（推論），不能超過檔案數上限，可用 worker_rlimit_nofile 調整（官方）；示意算式 4 乘 512 等於 2,048 條，不是實測；反向代理時一個客戶端通常佔兩條連線（推論），所以能服務的客戶端約為額度的一半；風險是 worker 被阻塞時，同一個 worker 上的連線都會變慢](figures/nginx-arch-concurrency.svg)
+
 【官方】ngx_core_module（2026-12-18 讀取的 nginx.org 渲染頁面）：
 
 | 指令 | 官方說明（重點） | 預設 | context |
@@ -321,6 +323,7 @@ location / {
 - **讀到的完整度**：beginners_guide、request_processing、events、load_balancing、ngx_core_module、ngx_http_upstream_module 完整讀到；development_guide（約 22 萬字元）以分段方式完整讀到；ngx_http_proxy_module 只有前約 4 萬字元逐字，其餘為摘要（`proxy_pass` 的詳細說明沒有逐字讀到，所以本文只引用 beginners_guide 的例子）。
 - **5.2.1 的來源不同**：第 5.2.1 節來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_http_core_module` 頁面（只讀了 `location` 一節），與全文其餘章節的 GitHub XML 來源不同；predicate location 標示為 1.31.5 加入，你的版本可能沒有。
 - **2.6 的來源不同**：第 2.6 節的指令說明來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_core_module` 頁面（只讀了 `worker_connections`、`worker_rlimit_nofile`、`worker_processes`、`accept_mutex`、`multi_accept` 等幾個指令），與全文其餘章節的 GitHub XML 來源不同；其中的估算與示意數字是我的推論，沒有實測。
+- **圖 `nginx-arch-concurrency.svg`**：2.6 的概念與估算示意圖，只整理 2.6、第 2.2 節與第 3 節已有的內容；圖中「約 worker_processes × worker_connections」「一個客戶端佔兩條連線」「約為額度的一半」與 4 × 512 的算式都是【推論】或示意，不是實測。
 - **圖與 5.2.1 不一致**：圖 `nginx-arch-request.svg` 只畫了前綴與正規表示式兩步，**尚未包含** `=`、`^~` 修飾符與 predicate location，本次沒有改圖。
 - **沒有查到的**：
   - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
