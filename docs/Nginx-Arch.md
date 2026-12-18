@@ -1,0 +1,237 @@
+# Nginx 架構總覽：行程、事件、請求處理與反向代理
+
+> 資料日期：2026-12-18  
+> 資料來源：nginx.org 文件的**原始檔**（GitHub `nginx/nginx.org` 的 `main` 分支，`xml/en/docs/` 下的 XML）。**nginx.org 網站本身在撰寫時連不上**，所以讀到的不是渲染後的頁面，措辭可能和線上版略有不同；版本與預設值請以你使用的版本的官方文件為準。  
+> 讀法：**【官方】** 取自上述文件原始檔（短引文，英文原文）；**【整理】** 是我的歸納；**【推論】** 是我的類推；**【建議】** 是我的設計建議，沒有實測；**【未驗證】** 是我憑一般理解寫的，沒有查證。  
+> ⚠️ 本文是整理，**沒有實測**，沒有安裝或執行過 Nginx；TLS、HTTP/2、stream 與 mail 模組、Nginx Plus 的功能本次沒有涵蓋。
+
+## 先看結論
+
+- **一個 master 加多個 worker**：master 讀取並檢查設定、維護 worker，只回應訊號，不做 I/O；真正處理請求的是 worker（第 2 節）。
+- **事件驅動**：每個 worker 以事件迴圈處理很多連線；Linux 上用 epoll，通常不用自己指定（第 3 節）。
+- **請求怎麼找到處理它的設定**：先依 `listen` 的位址與埠、再依 `Host` 對 `server_name` 選 server，找不到用預設 server；再選 location：先找最具體的前綴，再依序比對正規表示式，第一個符合就採用（第 5 節）。
+- **請求依序通過 11 個 phase**，模組在 phase 上註冊 handler（第 5 節）。
+- **反向代理**：location 裡用 `proxy_pass` 轉給後端；多台後端用 `upstream`，預設 round-robin（第 6 節）。
+- **快取**：`proxy_cache_path` 定義快取，`proxy_cache` 在 location 啟用；有 cache manager 與 cache loader 兩個特殊行程（第 7 節）。
+- **沒有涵蓋**：TLS、HTTP/2、stream 與 mail、Nginx Plus；各指令屬於哪個 context 也沒有逐一核對（第 8 節）。
+
+---
+
+## 1. 全覽：一張圖看架構
+
+![Nginx 的行程模型：一個 master 行程負責讀取並檢查設定、維護 worker、只回應訊號、不做 I/O；多個 worker 行程以事件迴圈處理客戶端連線，Linux 上用 epoll，數量由 worker_processes 決定；reload 時先檢查新設定，通過才啟動新 worker 並請舊 worker 結束；有設定快取時另有 cache manager 與 cache loader；客戶端連到 worker，worker 再連到後端的 upstream](figures/nginx-arch-process.svg)
+
+| 元件 | 做什麼 | 在哪一節 |
+|---|---|---|
+| **master** | 讀取並檢查設定、維護 worker、回應訊號 | 第 2 節 |
+| **worker** | 處理客戶端連線與請求；每個 worker 一個事件迴圈 | 第 2、3 節 |
+| **模組** | Nginx 的功能大多由模組提供，由設定檔的指令控制 | 第 4 節 |
+| **設定** | server、location、upstream 等區塊決定請求怎麼處理 | 第 4、5 節 |
+| **upstream** | 後端伺服器群與負載平衡 | 第 6 節 |
+| **cache manager／loader** | 管理磁碟快取 | 第 7 節 |
+
+---
+
+## 2. 行程模型
+
+### 2.1 master 與 worker
+
+【官方】beginners_guide：
+
+> nginx has one master process and several worker processes. … The main purpose of the master process is to read and evaluate configuration, and maintain worker processes. Worker processes do actual processing of requests.
+
+【官方】development_guide 對 master 的描述是：「It does not perform any I/O and responds only to signals.」worker 則是「The worker process, which handles client connections.」，由 master 啟動，並回應 master 的訊號與頻道指令。
+
+### 2.2 worker 的數量與連線上限
+
+| 設定 | 官方說明 | 預設 |
+|---|---|---|
+| `worker_processes` | 「Defines the number of worker processes.」語法 `number \| auto` | `1` |
+| `worker_connections`（events 區塊） | 「Sets the maximum number of simultaneous connections that can be opened by a worker process.」並說這個數字**包含所有連線**（例如與被代理伺服器的連線），不只是客戶端 | `512` |
+| `use`（events 區塊） | 指定連線處理方法；「There is normally no need to specify it explicitly」，因為 nginx 預設會用最有效的方法 | 自動選擇 |
+
+- 【官方】worker 數量的建議：「When one is in doubt, setting it to the number of available CPU cores would be a good start (the value "auto" will try to autodetect it).」
+- 【推論】**同時連線的上限約為 `worker_processes` 乘以 `worker_connections`**；因為連線數也包含與後端的連線，當 Nginx 當反向代理時，能同時服務的客戶端會比這個數字少。官方只說了「包含與被代理伺服器的連線」，乘法與「客戶端會更少」是我的推論。
+- 【建議】先用 `worker_processes auto`，再依壓力測試調整 `worker_connections`；實際數值要在你的環境測，不要只憑預設值。
+
+### 2.3 重新載入設定（reload）
+
+【官方】beginners_guide：master 收到重新載入的訊號後，「it checks the syntax validity of the new configuration file and tries to apply the configuration provided in it」，然後啟動新的 worker 並請舊的 worker 結束；如果新設定失敗，「the master process rolls back the changes and continues to work with the old configuration」。
+
+【整理】所以 reload 通常不會中斷服務：新設定有問題時，舊設定繼續跑。
+
+### 2.4 listen socket 與 binary 升級
+
+- 【官方】development_guide：listen socket 依 listening 物件建立（「Listen sockets are created based on the listening objects.」）；目前的 cycle 由 worker 在啟動時繼承（「inherited by nginx workers as they start」）。
+- 【官方】binary 升級時，「The master process starts a new nginx binary and passes in a list of all listen sockets to its init cycle.」
+- 【未驗證】一般理解是 master 在啟動時建立 listen socket、worker 繼承它們；上面三句是我讀到的原文，**沒有任何一句逐字說「master 綁定 socket」**，這個說法我沒有逐字確認。
+- 文件原始檔裡**沒有出現** `accept_mutex` 與 `reuseport`，所以本文不談 worker 如何分攤 accept。
+
+### 2.5 快取相關的特殊行程
+
+【官方】proxy_cache_path：「The special "cache manager" process monitors the maximum cache size set by the max_size parameter」；「A minute after the start the special "cache loader" process is activated. It loads information about previously cached data stored on file system into a cache zone.」（見第 7 節）。
+
+---
+
+## 3. 事件驅動的運作
+
+【官方】beginners_guide：「nginx employs event-based model and OS-dependent mechanisms to efficiently distribute requests among worker processes.」
+
+【官方】events 文件：在支援多種方法的平台上，nginx 通常會自動選最有效的；Linux 上是「epoll — efficient method used on Linux 2.6+」。
+
+【官方】development_guide 對事件機制的描述：
+
+| 項目 | 原文 |
+|---|---|
+| 事件物件 | 「Event object ngx_event_t in nginx provides a mechanism for notification that a specific event has occurred.」 |
+| I/O 事件 | 「All such events operate in Edge-Triggered mode」 |
+| 計時器 | 「An event can be set to send a notification when a timeout expires.」 |
+| 延後處理的事件 | 「An event can be posted which means that its handler will be called at some point later within the current event loop iteration.」 |
+| 事件迴圈 | 「The nginx event loop … is called repeatedly until the process exits.」 |
+| Linux 的實作 | 「For Linux, the ngx_epoll_process_events() handler」 |
+
+事件迴圈的階段（逐字摘要）：處理 I/O 事件（呼叫該事件通知方法對應的 handler）、處理逾時的計時器（`ngx_event_expire_timers()`）、處理延後的事件（`ngx_event_process_posted()`）。
+
+【官方】開發指南也提醒，不要在 worker 裡用會阻塞的函式庫：「Use only libraries that provide asynchronous interface and don't block whole process.」
+
+【整理】**「非阻塞 I/O」這個字眼在我讀到的文件裡沒有出現**；我把上面的描述（事件通知、不阻塞整個行程的非同步介面）整理成「事件驅動、非阻塞」，那是我的歸納，不是原文用語。
+
+**記憶體**：【官方】「Most nginx allocations are done in pools.」「Memory allocated in an nginx pool is freed automatically when the pool is destroyed.」（pool 是請求或連線生命週期內配置記憶體的方式；細節本次沒有展開。）
+
+---
+
+## 4. 模組與設定結構
+
+![Nginx 設定的層級示意：最外層 main 放 worker_processes；events 區塊放 worker_connections 與 use；http 區塊放 proxy_cache_path，裡面有 upstream 區塊與 server 區塊；server 用 listen 與 server_name，裡面有 location 區塊，location 裡可以設 proxy_pass 與 proxy_cache；這是示意圖，只有 worker_connections 屬於 events 是逐字確認，其餘歸屬請以官方指令頁面的 Context 為準](figures/nginx-arch-config.svg)
+
+### 4.1 模組
+
+- 【官方】development_guide：「Modules are the building blocks of nginx, and most of its functionality is」由模組實作；HTTP、stream、mail 與 event 模組也屬於核心模組。
+- 【官方】模組類型常數：`NGX_CORE_MODULE`、`NGX_EVENT_MODULE`、`NGX_HTTP_MODULE`、`NGX_MAIL_MODULE`、`NGX_STREAM_MODULE`。
+- 【官方】原始碼的目錄中，`event` 是事件核心，另有 `mail`、`stream` 等；Linux 的事件通知模組有 epoll 等（目錄說明：「Event notification modules: epoll, kqueue, select etc.」）。
+
+### 4.2 設定的層級（示意）
+
+- 【整理】設定檔由指令與區塊組成：最外層是 main，裡面有 `events`、`http` 等區塊；`http` 裡有 `upstream` 與 `server`，`server` 裡有 `location`。
+- 【官方】本次逐字確認的歸屬只有一項：`worker_connections` 屬於 `events` 區塊。
+- 【未驗證】其他指令（`proxy_cache_path`、`listen`、`server_name`、`proxy_pass` 等）屬於哪個 context，是我對 nginx 設定的一般理解，**本次沒有逐一核對**，請以官方各指令頁面的 Context 欄為準。圖 3 是示意。
+
+---
+
+## 5. 請求怎麼被處理
+
+![一個 HTTP 請求的處理順序：先依 listen 的位址與埠、再依 Host 對 server_name 選出 server，找不到用預設 server；選 location 時先找最具體的前綴，再依設定檔順序比對正規表示式，第一個符合就採用，都不符合用先前的前綴；然後請求依序通過 11 個 phase，從 POST_READ 到 LOG；模組可在大部分 phase 註冊 handler，FIND_CONFIG、POST_REWRITE、POST_ACCESS 不行；location 裡有 proxy_pass 就轉給後端](figures/nginx-arch-request.svg)
+
+### 5.1 選 server
+
+【官方】request_processing：
+
+> nginx first decides which server should process the request. … nginx first tests the IP address and port of the request against the listen directives of the server blocks. It then tests the Host header field of the request against the server_name entries of the server blocks that matched the IP address and port.
+
+- 找不到：「If the server name is not found, the request will be processed by the default server.」
+- 預設 server 可用 `listen` 的 `default_server` 參數指定；「the default server is a property of the listen port and not of the server name」。
+
+### 5.2 選 location
+
+【官方】request_processing：
+
+1. 「nginx first searches for the most specific prefix location given by literal strings regardless of the listed order.」
+2. 「Then nginx checks locations given by regular expression in the order listed in the configuration file. The first matching expression stops the search and nginx will use this location.」
+3. 「If no regular expression matches a request, then nginx uses the most specific prefix location found earlier.」
+
+【整理】所以前綴 location 看「最具體」，與設定檔順序無關；正規表示式 location 看設定檔順序，第一個符合就停。
+
+### 5.3 11 個 phase
+
+【官方】development_guide（HTTP Phases）：「Each HTTP request passes through a sequence of phases.」phase 依序處理，到了該 phase 才呼叫它的 handler；模組可以在大部分 phase 註冊 handler（「Module-specific handlers can be registered in most phases」）。
+
+| 順序 | Phase | 順序 | Phase |
+|---|---|---|---|
+| 1 | `NGX_HTTP_POST_READ_PHASE` | 7 | `NGX_HTTP_ACCESS_PHASE` |
+| 2 | `NGX_HTTP_SERVER_REWRITE_PHASE` | 8 | `NGX_HTTP_POST_ACCESS_PHASE` |
+| 3 | `NGX_HTTP_FIND_CONFIG_PHASE` | 9 | `NGX_HTTP_PRECONTENT_PHASE` |
+| 4 | `NGX_HTTP_REWRITE_PHASE` | 10 | `NGX_HTTP_CONTENT_PHASE` |
+| 5 | `NGX_HTTP_POST_REWRITE_PHASE` | 11 | `NGX_HTTP_LOG_PHASE` |
+| 6 | `NGX_HTTP_PREACCESS_PHASE` | | |
+
+- 【官方】`FIND_CONFIG`、`POST_REWRITE`、`POST_ACCESS` 這三個 phase：「No additional handlers can be registered at this phase.」
+- 【官方】回應內容的過濾（filter）和 phase 是分開的機制：「Normally, modules register filters in their postconfiguration handlers.」
+- 【未驗證】**location 是在哪個 phase 選出的、常見指令（如 `rewrite`、`allow`／`deny`、`try_files`）對應哪個 phase**，本次沒有逐字確認，所以不在表中配對。
+
+---
+
+## 6. 反向代理與負載平衡
+
+【官方】beginners_guide 的反向代理例子：在 location 裡設 `proxy_pass`，參數是被代理伺服器的通訊協定、名稱與埠（例如 `http://localhost:8080`）。
+
+【官方】upstream 的負載平衡方法（load_balancing 與 upstream 模組文件）：
+
+| 方法 | 官方說明 |
+|---|---|
+| **round-robin**（預設） | 「When the load balancing method is not specifically configured, it defaults to round-robin.」upstream 模組寫的是「weighted round-robin」 |
+| **least_conn** | 「a request is passed to the server with the least number of active connections, taking into account weights of servers」 |
+| **ip_hash** | 「The method ensures that requests from the same client will always be passed to the same server except when this server is unavailable.」 |
+| **hash** | 「the client-server mapping is based on the hashed key value」，可加 `consistent` 參數（ketama） |
+| **random** | 「a request is passed to a randomly selected server, taking into account weights of servers」；可加 `two` 參數，預設用 `least_conn` 決勝 |
+
+- load_balancing 頁面只列 round-robin、least-connected、ip-hash，另外還有 `least_time`；**`least_time` 是否為商業版功能，我沒有核對**（【未驗證】）。
+- 【整理】`ip_hash` 與 `hash` 讓同一個客戶端（或同一個鍵）傾向落到同一台後端，適合需要「黏著」的情況；代價是後端數量變動時對應會改變（`consistent` 可降低影響）。這段說明是我的歸納。
+- 【建議】先用預設的 round-robin，有明確需求（連線數差異大、需要黏著）才換方法，並在你的環境測。
+
+---
+
+## 7. 快取
+
+【官方】proxy_cache 與 proxy_cache_path：
+
+- `proxy_cache`：「Defines a shared memory zone used for caching.」預設 `off`。
+- `proxy_cache_path`：「Sets the path and other parameters of a cache.」必須有 `keys_zone=名稱:大小`。
+- 官方文件的 `proxy_cache_path` 範例是下面這一行；`proxy_cache` 要放在有 `proxy_pass` 的 location 裡。第二段是我依官方說明組合的**示意**，不是逐字的官方範例（區域名稱與後端位址是假設的）：
+
+```nginx
+proxy_cache_path /data/nginx/cache levels=1:2 keys_zone=one:10m;
+```
+
+```nginx
+location / {
+    proxy_cache one;
+    proxy_pass  http://backend;
+}
+```
+
+- 【官方】兩個特殊行程：cache manager 監控 `max_size` 設定的快取大小上限；cache loader 在啟動一分鐘後啟動，把檔案系統上先前快取資料的資訊載入快取區。
+- 【整理】快取區（`keys_zone`）是共享記憶體，放快取的索引；快取內容放在磁碟路徑。這段說明是我對官方「shared memory zone」與「path」兩句話的歸納。
+- 【建議】快取要明確決定「什麼可以快取、多久失效」；本文沒有展開失效與清除（`proxy_cache_purge` 等）。
+
+---
+
+## 8. 驗證說明與限制
+
+- **沒有實測。** 我沒有安裝或執行過 Nginx，沒有驗證任何設定或數值。
+- **來源是文件的原始檔，不是網站頁面**：`nginx.org` 在撰寫時連不上（DNS 無法解析），我讀的是 GitHub `nginx/nginx.org` `main` 分支的 XML；措辭與版本可能和線上版不同。
+- **讀到的完整度**：beginners_guide、request_processing、events、load_balancing、ngx_core_module、ngx_http_upstream_module 完整讀到；development_guide（約 22 萬字元）以分段方式完整讀到；ngx_http_proxy_module 只有前約 4 萬字元逐字，其餘為摘要（`proxy_pass` 的詳細說明沒有逐字讀到，所以本文只引用 beginners_guide 的例子）。
+- **沒有查到的**：
+  - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
+  - `accept_mutex`、`reuseport`（原始檔沒有出現）。
+  - 「non-blocking」字樣（沒有出現；第 3 節已標明是我的歸納）。
+  - 各指令屬於哪個 context、location 在哪個 phase 選出、常見指令對應的 phase。
+  - `least_time` 是否為商業版功能。
+- **沒有涵蓋**：TLS／HTTPS、HTTP/2 與 HTTP/3、`stream` 與 `mail` 模組、Nginx Plus、效能調校的完整清單、日誌與監控、安全強化。
+- **版本**：文件原始檔對應 `main` 分支；你使用的 Nginx 版本可能有差異。
+
+---
+
+## 9. 參考
+
+**【官方】nginx.org 文件原始檔（GitHub `nginx/nginx.org`，`main` 分支）**
+
+- `xml/en/docs/beginners_guide.xml`
+- `xml/en/docs/http/request_processing.xml`
+- `xml/en/docs/events.xml`
+- `xml/en/docs/http/load_balancing.xml`
+- `xml/en/docs/dev/development_guide.xml`
+- `xml/en/docs/ngx_core_module.xml`
+- `xml/en/docs/http/ngx_http_upstream_module.xml`
+- `xml/en/docs/http/ngx_http_proxy_module.xml`（前約 4 萬字元逐字）
+
+對應的網站頁面（撰寫時連不上，未開啟）：`https://nginx.org/en/docs/` 下的同名頁面。

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 548" role="img" aria-labelledby="t d">
+  <title id="t">Nginx 怎麼處理一個 HTTP 請求</title>
+  <desc id="d">一個 HTTP 請求的處理順序。第一步，依 listen 的 IP 位址與埠找出符合的 server 區塊。第二步，用 Host 標頭對照這些區塊的 server_name，找不到就用預設 server，預設 server 是 listen 埠的屬性，可用 default_server 指定。第三步，選 location：先找最具體的前綴 location，不論設定檔裡的順序；再依設定檔順序比對正規表示式 location，第一個符合就停止並採用；都不符合就用先前找到的最具體前綴。第四步，請求依序通過十一個 phase：POST_READ、SERVER_REWRITE、FIND_CONFIG、REWRITE、POST_REWRITE、PREACCESS、ACCESS、POST_ACCESS、PRECONTENT、CONTENT、LOG；模組可以在大部分 phase 註冊 handler，FIND_CONFIG、POST_REWRITE、POST_ACCESS 不能再註冊額外的 handler。location 裡設定 proxy_pass，就把請求轉給後端。location 在哪個 phase 選出，本次沒有逐字確認。這是依 nginx.org 文件原始檔整理的概念圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .mono { font-variant-ligatures: none; font-family: "JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace; font-size: 11.5px; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .zone { fill: var(--accent); fill-opacity: .05; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .dash { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .hd { fill: var(--accent); fill-opacity: .14; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+    .rule { stroke: var(--line); stroke-width: 1; }
+    .dotf { fill: var(--accent); } .dote { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="546.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">Nginx 怎麼處理一個 HTTP 請求</text>
+  <rect class="acc" x="16" y="44" width="608" height="54" rx="8"/>
+  <text class="n b" x="26" y="59.0">① 選 server</text>
+  <text class="n" x="26" y="75.0">先比對請求的 IP 位址與埠和各 server 的 listen</text>
+  <text class="n" x="26" y="91.0">再用 Host 標頭對照這些 server 的 server_name</text>
+  <path class="ln" d="M320.0,98.0 L320.0,110.0" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="110" width="608" height="54" rx="8"/>
+  <text class="n b" x="26" y="125.0">② 找不到就用預設 server</text>
+  <text class="n" x="26" y="141.0">預設 server 是 listen 埠的屬性，不是 server_name 的屬性</text>
+  <text class="n" x="26" y="157.0">可用 listen 的 default_server 指定</text>
+  <path class="ln" d="M320.0,164.0 L320.0,176.0" marker-end="url(#a)"/>
+  <rect class="good" x="16" y="176" width="608" height="70" rx="8"/>
+  <text class="n b" x="26" y="191.0">③ 選 location</text>
+  <text class="n" x="26" y="207.0">先找最具體的前綴 location，不論設定檔裡的順序</text>
+  <text class="n" x="26" y="223.0">再依設定檔順序比對正規表示式，第一個符合就採用</text>
+  <text class="n" x="26" y="239.0">都不符合：用先前找到的最具體前綴</text>
+  <path class="ln" d="M320.0,246.0 L320.0,258.0" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="258" width="608" height="166" rx="10"/>
+  <text class="b" x="30" y="280">④ 請求依序通過 11 個 phase（官方開發指南）</text>
+  <rect class="box" x="30" y="296" width="140" height="28" rx="6"/>
+  <text class="n mono" x="38" y="315">1. POST_READ</text>
+  <rect class="box" x="178" y="296" width="140" height="28" rx="6"/>
+  <text class="n mono" x="186" y="315">2. SERVER_REWRITE</text>
+  <rect class="box" x="326" y="296" width="140" height="28" rx="6"/>
+  <text class="n mono" x="334" y="315">3. FIND_CONFIG</text>
+  <rect class="box" x="474" y="296" width="140" height="28" rx="6"/>
+  <text class="n mono" x="482" y="315">4. REWRITE</text>
+  <rect class="box" x="30" y="332" width="140" height="28" rx="6"/>
+  <text class="n mono" x="38" y="351">5. POST_REWRITE</text>
+  <rect class="box" x="178" y="332" width="140" height="28" rx="6"/>
+  <text class="n mono" x="186" y="351">6. PREACCESS</text>
+  <rect class="box" x="326" y="332" width="140" height="28" rx="6"/>
+  <text class="n mono" x="334" y="351">7. ACCESS</text>
+  <rect class="box" x="474" y="332" width="140" height="28" rx="6"/>
+  <text class="n mono" x="482" y="351">8. POST_ACCESS</text>
+  <rect class="box" x="30" y="368" width="140" height="28" rx="6"/>
+  <text class="n mono" x="38" y="387">9. PRECONTENT</text>
+  <rect class="box" x="178" y="368" width="140" height="28" rx="6"/>
+  <text class="n mono" x="186" y="387">10. CONTENT</text>
+  <rect class="box" x="326" y="368" width="140" height="28" rx="6"/>
+  <text class="n mono" x="334" y="387">11. LOG</text>
+  <text class="n m" x="30" y="416">模組可在大部分 phase 註冊 handler；FIND_CONFIG、POST_REWRITE、POST_ACCESS 不行</text>
+  <path class="ln" d="M320.0,424.0 L320.0,438.0" marker-end="url(#a)"/>
+  <rect class="good" x="16" y="438" width="608" height="62" rx="8"/>
+  <text class="n b" x="26" y="457.0">⑤ 產生回應</text>
+  <text class="n" x="26" y="473.0">location 裡有 proxy_pass：把請求轉給後端（官方的反向代理例子）</text>
+  <text class="n" x="26" y="489.0">location 在哪個 phase 選出：本次沒有逐字確認</text>
+  <text class="s" x="320" y="524" text-anchor="middle">依 nginx.org 文件原始檔整理；概念圖，不是實測</text>
+</svg>
