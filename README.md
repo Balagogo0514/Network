@@ -10,6 +10,12 @@
 |---|---|
 | [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取；附 3 張圖 |
 
+## 雲端
+
+| 項目 | 說明 |
+|---|---|
+| [AI-models](https://github.com/Balagogo0514/AI-models) | 雲端上的 AI 模型與 Agent 筆記庫（獨立 GitHub 儲存庫）：AI 模型、Agent 工程與開發工具的繁體中文筆記集，本庫的文件結構即沿用自它；外部連結，不計入上方篇數 |
+
 ---
 
 ## 文件約定
