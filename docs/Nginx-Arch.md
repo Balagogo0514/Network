@@ -65,11 +65,39 @@
 - 【官方】development_guide：listen socket 依 listening 物件建立（「Listen sockets are created based on the listening objects.」）；目前的 cycle 由 worker 在啟動時繼承（「inherited by nginx workers as they start」）。
 - 【官方】binary 升級時，「The master process starts a new nginx binary and passes in a list of all listen sockets to its init cycle.」
 - 【未驗證】一般理解是 master 在啟動時建立 listen socket、worker 繼承它們；上面三句是我讀到的原文，**沒有任何一句逐字說「master 綁定 socket」**，這個說法我沒有逐字確認。
-- 文件原始檔裡**沒有出現** `accept_mutex` 與 `reuseport`，所以本文不談 worker 如何分攤 accept。
+- 文件原始檔裡**沒有出現** `accept_mutex` 與 `reuseport`；`accept_mutex` 的官方說明見 2.6（來自 nginx.org 渲染頁面），`reuseport` 只在該說明裡被提到，本文不展開。
 
 ### 2.5 快取相關的特殊行程
 
 【官方】proxy_cache_path：「The special "cache manager" process monitors the maximum cache size set by the max_size parameter」；「A minute after the start the special "cache loader" process is activated. It loads information about previously cached data stored on file system into a cache zone.」（見第 7 節）。
+
+### 2.6 同時連線數怎麼估算
+
+【官方】ngx_core_module（2026-12-18 讀取的 nginx.org 渲染頁面）：
+
+| 指令 | 官方說明（重點） | 預設 | context |
+|---|---|---|---|
+| `worker_connections` | 每個 worker 可同時開啟的連線上限；這個數字「includes all connections (e.g. connections with proxied servers, among others), not only connections with clients」 | `512` | `events` |
+| `worker_rlimit_nofile` | 調整 worker 可開啟檔案數的上限（RLIMIT_NOFILE），可「without restarting the main process」 | 無 | `main` |
+| `worker_processes` | 最佳值取決於 CPU 核心數、存放資料的硬碟數量與負載型態；有疑問時從核心數開始（`auto`） | `1` | `main` |
+| `accept_mutex` | 開啟時 worker 輪流接受新連線；關閉時所有 worker 都會被通知，新連線量低時有些 worker 可能「waste system resources」。支援 `EPOLLEXCLUSIVE` 的系統或使用 `reuseport` 時不需要開；1.11.3 以前預設為 `on` | `off` | `events` |
+| `multi_accept` | 關閉時 worker 一次接受一條新連線；開啟時一次接受所有等待中的新連線 | `off` | `events` |
+
+【官方】`worker_connections` 頁面還寫明：實際同時連線數「cannot exceed the current limit on the maximum number of open files」，這個限制可由 `worker_rlimit_nofile` 調整。
+
+**估算方式**
+
+- 【推論】同時連線的上限約為 `worker_processes × worker_connections`，**而且受檔案數上限限制**（官方只寫了後者，乘法是我的推論）。
+- 【推論】當反向代理時，一個客戶端通常同時佔用「客戶端到 Nginx」與「Nginx 到後端」兩條連線，所以能同時服務的客戶端數大約是連線額度的一半。官方只說了連線數「包含與被代理伺服器的連線」，「一半」是我的類推。
+- **示意（不是實測）**：預設值下 4 個 worker 只有約 4 × 512 = 2,048 條連線；若要同時服務約 2 萬個客戶端並反向代理，需要約 4 萬條連線額度，例如 4 個 worker 各 10,000，同時要確認檔案數上限也不低於這個數字。
+
+**連線數以外的瓶頸**
+
+- 【官方】事件迴圈由同一個 worker 上的所有連線共用，開發指南要求用「asynchronous interface」且「don't block whole process」的函式庫（見第 3 節）。【推論】worker 一旦被阻塞，同一個 worker 上的連線都會被拖慢。
+- 【未驗證】每條連線都高頻傳資料、做 TLS 或壓縮時，瓶頸會變成 CPU 與頻寬；反向代理時，後端的處理能力與連線池也會限制實際吞吐。本次沒有查證這幾項。
+- **連線數不等於應用程式的登入 session 數**：Nginx 的上限是連線；後端應用有多少 session 是另一件事。
+
+【建議】實際能撐多少連線，要在自己的環境做壓力測試；本文沒有實測，上面的數字只是估算方式的示意。
 
 ---
 
@@ -292,10 +320,11 @@ location / {
 - **來源是文件的原始檔，不是網站頁面**：`nginx.org` 在撰寫時連不上（DNS 無法解析），我讀的是 GitHub `nginx/nginx.org` `main` 分支的 XML；措辭與版本可能和線上版不同。
 - **讀到的完整度**：beginners_guide、request_processing、events、load_balancing、ngx_core_module、ngx_http_upstream_module 完整讀到；development_guide（約 22 萬字元）以分段方式完整讀到；ngx_http_proxy_module 只有前約 4 萬字元逐字，其餘為摘要（`proxy_pass` 的詳細說明沒有逐字讀到，所以本文只引用 beginners_guide 的例子）。
 - **5.2.1 的來源不同**：第 5.2.1 節來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_http_core_module` 頁面（只讀了 `location` 一節），與全文其餘章節的 GitHub XML 來源不同；predicate location 標示為 1.31.5 加入，你的版本可能沒有。
+- **2.6 的來源不同**：第 2.6 節的指令說明來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_core_module` 頁面（只讀了 `worker_connections`、`worker_rlimit_nofile`、`worker_processes`、`accept_mutex`、`multi_accept` 等幾個指令），與全文其餘章節的 GitHub XML 來源不同；其中的估算與示意數字是我的推論，沒有實測。
 - **圖與 5.2.1 不一致**：圖 `nginx-arch-request.svg` 只畫了前綴與正規表示式兩步，**尚未包含** `=`、`^~` 修飾符與 predicate location，本次沒有改圖。
 - **沒有查到的**：
   - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
-  - `accept_mutex`、`reuseport`（原始檔沒有出現）。
+  - `accept_mutex`、`reuseport`（GitHub 原始檔沒有出現；`accept_mutex` 已在 2.6 補上官方頁面的說明，`reuseport` 仍未展開）。
   - 「non-blocking」字樣（沒有出現；第 3 節已標明是我的歸納）。
   - 各指令屬於哪個 context、location 在哪個 phase 選出、常見指令對應的 phase。
   - `least_time` 是否為商業版功能。
