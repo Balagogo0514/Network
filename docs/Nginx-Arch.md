@@ -141,6 +141,87 @@
 
 【整理】所以前綴 location 看「最具體」，與設定檔順序無關；正規表示式 location 看設定檔順序，第一個符合就停。
 
+【官方】上面三步是 request_processing 的簡化說法。`ngx_http_core_module` 的 `location` 頁面把順序寫得更完整：正規表示式都不符合時，會再依設定檔順序檢查 **predicate location**（頁面標示 1.31.5 加入），都不符合才用先前記住的前綴；另外還有 `=`、`^~` 等修飾符會改變流程。完整說明見 5.2.1。
+
+### 5.2.1 location 的修飾符與完整比對順序
+
+【官方】ngx_http_core_module（`location` 指令頁面，2026-12-18 讀取的 nginx.org 渲染頁面）。語法：`location [ = | ~ | ~* | ^~ ] uri { ... }`、`location $variable { ... }`、`location @name { ... }`；context 為 `server`、`location`。
+
+**比對的對象**：「The matching is performed against a normalized URI」——先解碼 `%XX`、處理相對路徑 `.` 與 `..`，並把連續的斜線壓成一個。
+
+**三種寫法與修飾符**
+
+| 寫法 | 官方說明（重點） |
+|---|---|
+| 前綴字串（無修飾符） | 以前綴字串定義；符合時取「longest matching prefix」並先記住 |
+| `~` | 正規表示式，區分大小寫（case-sensitive） |
+| `~*` | 正規表示式，不區分大小寫（case-insensitive） |
+| `^~` | 前綴字串；「If the longest matching prefix location has the "^~" modifier, then regular expressions and predicate locations are not checked.」 |
+| `=` | 精確比對；「If an exact match is found, the search terminates.」這種 location 不能再包含巢狀 location |
+| `$變數`（predicate） | 變數值「not empty and is not equal to "0"」就符合；頁面標示 1.31.5 加入 |
+| `@名稱`（named） | 不用於一般請求，只用於轉址；不能巢狀，也不能包含巢狀 location |
+
+**完整順序**（【官方】原文的整理，依序進行）：
+
+1. 先檢查所有前綴 location，選出最長的符合者並**先記住**。
+2. 若它帶 `^~`，到此為止，直接採用它。
+3. 否則依設定檔順序檢查正規表示式，**第一個符合就採用**。
+4. 都不符合時，依設定檔順序檢查 predicate location。
+5. 仍沒有符合的，用第 1 步記住的前綴 location。
+
+`=` 的精確比對在這之前就會結束搜尋；官方的說法是，若 `/` 請求很頻繁，寫 `location = /` 可以加快處理，因為「search terminates right after the first comparison」。
+
+**官方範例**（逐字，設定內容為 configuration A 到 F 的占位）：
+
+```nginx
+location = / {
+    [ configuration A ]
+}
+
+location / {
+    [ configuration B ]
+}
+
+location /documents/ {
+    [ configuration C ]
+}
+
+location ^~ /images/ {
+    [ configuration D ]
+}
+
+location ~* \.(gif|jpg|jpeg)$ {
+    [ configuration E ]
+}
+
+location $arg_pred {
+    [ configuration F ]
+}
+```
+
+| 請求 | 符合 | 原因（【整理】對照上面的順序） |
+|---|---|---|
+| `/` | A | `=` 精確比對，搜尋直接結束 |
+| `/index.html` | B | 只有 `/` 前綴符合，沒有正規表示式或 predicate 符合 |
+| `/documents/document.html` | C | 最長前綴是 `/documents/`，沒有正規表示式符合 |
+| `/images/1.gif` | D | 最長前綴 `/images/` 帶 `^~`，不再檢查正規表示式（否則 E 會符合） |
+| `/documents/1.jpg` | E | 最長前綴是 `/documents/`，但正規表示式 E 符合，所以蓋過前綴 |
+| `/documents/index.html?pred=1` | F | 前綴 C 先記住，沒有正規表示式符合，predicate F 符合（`$arg_pred` 值為 `1`） |
+
+**尾端斜線的特例**（【官方】）：前綴字串以 `/` 結尾，又由 `proxy_pass`、`fastcgi_pass`、`uwsgi_pass`、`scgi_pass`、`memcached_pass` 或 `grpc_pass` 處理時，對「去掉尾端斜線」的請求會回 **301** 並導向補上斜線的網址。官方的避免方式是再定義一個精確的 location：
+
+```nginx
+location /user/ {
+    proxy_pass http://user.example.com;
+}
+
+location = /user {
+    proxy_pass http://login.example.com;
+}
+```
+
+【建議】正規表示式是「先寫先贏」，範圍較窄的寫在前面；要確認某個請求實際落到哪個 location，請在自己的環境測，本文沒有實測。
+
 ### 5.3 11 個 phase
 
 【官方】development_guide（HTTP Phases）：「Each HTTP request passes through a sequence of phases.」phase 依序處理，到了該 phase 才呼叫它的 handler；模組可以在大部分 phase 註冊 handler（「Module-specific handlers can be registered in most phases」）。
@@ -210,6 +291,8 @@ location / {
 - **沒有實測。** 我沒有安裝或執行過 Nginx，沒有驗證任何設定或數值。
 - **來源是文件的原始檔，不是網站頁面**：`nginx.org` 在撰寫時連不上（DNS 無法解析），我讀的是 GitHub `nginx/nginx.org` `main` 分支的 XML；措辭與版本可能和線上版不同。
 - **讀到的完整度**：beginners_guide、request_processing、events、load_balancing、ngx_core_module、ngx_http_upstream_module 完整讀到；development_guide（約 22 萬字元）以分段方式完整讀到；ngx_http_proxy_module 只有前約 4 萬字元逐字，其餘為摘要（`proxy_pass` 的詳細說明沒有逐字讀到，所以本文只引用 beginners_guide 的例子）。
+- **5.2.1 的來源不同**：第 5.2.1 節來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_http_core_module` 頁面（只讀了 `location` 一節），與全文其餘章節的 GitHub XML 來源不同；predicate location 標示為 1.31.5 加入，你的版本可能沒有。
+- **圖與 5.2.1 不一致**：圖 `nginx-arch-request.svg` 只畫了前綴與正規表示式兩步，**尚未包含** `=`、`^~` 修飾符與 predicate location，本次沒有改圖。
 - **沒有查到的**：
   - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
   - `accept_mutex`、`reuseport`（原始檔沒有出現）。
