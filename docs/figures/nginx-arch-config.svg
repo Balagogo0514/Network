@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 560" role="img" aria-labelledby="t d">
+  <title id="t">Nginx 設定的層級（示意）</title>
+  <desc id="d">Nginx 設定的層級示意。最外層是 main，放 worker_processes 這類全域指令。events 區塊放連線處理相關的設定，例如 worker_connections 與 use。http 區塊放 HTTP 相關設定，裡面有 upstream 區塊，定義後端伺服器群與負載平衡方法，有 proxy_cache_path 設定快取，還有 server 區塊，server 裡用 listen 與 server_name 決定要處理哪些請求，裡面再有 location 區塊，location 裡可以設定 proxy_pass 與 proxy_cache。這是示意圖：只有 worker_connections 在 events 區塊是本次逐字確認的，其餘區塊與指令的歸屬是我對 nginx 設定的一般理解，請以官方各指令頁面的 Context 為準。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .mono { font-variant-ligatures: none; font-family: "JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace; font-size: 11.5px; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .zone { fill: var(--accent); fill-opacity: .05; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .dash { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .hd { fill: var(--accent); fill-opacity: .14; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+    .rule { stroke: var(--line); stroke-width: 1; }
+    .dotf { fill: var(--accent); } .dote { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="558.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">Nginx 設定的層級（示意）</text>
+  <rect class="box" x="16" y="44" width="608" height="490" rx="10"/>
+  <text class="b" x="30" y="68">main（最外層）</text>
+  <text class="n m" x="30" y="88">worker_processes（官方：number 或 auto，預設 1）</text>
+  <rect class="acc" x="30" y="100" width="580" height="66" rx="8"/>
+  <text class="n b" x="42" y="122">events</text>
+  <text class="n" x="42" y="142">worker_connections（官方：預設 512，含與後端的連線）、use</text>
+  <rect class="good" x="30" y="178" width="580" height="344" rx="8"/>
+  <text class="n b" x="42" y="200">http</text>
+  <text class="n" x="42" y="220">proxy_cache_path（快取路徑與 keys_zone）</text>
+  <rect class="box" x="42" y="232" width="556" height="82" rx="8"/>
+  <text class="n b" x="54" y="254">upstream 名稱</text>
+  <text class="n" x="54" y="274">server 後端 1、server 後端 2 …</text>
+  <text class="n m" x="54" y="294">負載平衡方法：預設 round-robin；least_conn、ip_hash、hash、random</text>
+  <rect class="acc" x="42" y="326" width="556" height="186" rx="8"/>
+  <text class="n b" x="54" y="348">server</text>
+  <text class="n" x="54" y="368">listen（IP 與埠，可用 default_server）、server_name</text>
+  <rect class="box" x="54" y="380" width="532" height="120" rx="8"/>
+  <text class="n b" x="66" y="402">location</text>
+  <text class="n" x="66" y="422">前綴或正規表示式</text>
+  <text class="n" x="66" y="442">proxy_pass：轉給 upstream 或指定位址</text>
+  <text class="n" x="66" y="462">proxy_cache：指定要用的快取區</text>
+  <text class="n m" x="66" y="482">（也可以直接回應靜態檔案）</text>
+  <text class="s" x="320" y="548" text-anchor="middle">示意；只有 worker_connections 屬 events 是逐字確認，其餘歸屬請以官方指令頁的 Context 為準</text>
+</svg>
