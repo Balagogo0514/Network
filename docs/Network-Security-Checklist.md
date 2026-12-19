@@ -1,7 +1,7 @@
 # 網路安全檢查：原則、檢查清單與 CWE Top 25
 
 > 資料日期：2026-12-19  
-> 資料來源：CWE 的定義與 2026 CWE Top 25 取自 cwe.mitre.org；OWASP Top 10 的版本資訊取自 owasp.org。其餘原則與檢查清單是一般性的整理，**沒有對照某份標準逐條查證**。  
+> 資料來源：CWE 的定義與 2026 CWE Top 25 取自 cwe.mitre.org；OWASP Top 10:2025 取自 owasp.org 與 top10.owasp.org。其餘原則與檢查清單是一般性的整理，**沒有對照某份標準逐條查證**。  
 > 讀法：**【官方】** 取自上述官方頁面（短引文，英文原文）；**【整理】** 是我的歸納；**【推論】** 是我的類推；**【建議】** 是我的建議，沒有實測；**【未驗證】** 是我憑一般理解寫的，沒有查證。  
 > ⚠️ 本文是整理，不是合規文件；正式稽核請以 CIS Benchmarks、OWASP、你所屬產業的規範或主管機關的要求為準。**掃描與測試只對自己有權管理的系統進行，滲透測試必須事先取得書面授權。**
 
@@ -11,7 +11,7 @@
 - **檢查依頻率安排**：每天看日誌與備份，每月看更新與帳號，每季做弱點掃描與還原演練，每年做滲透測試與應變演練，每次上線前過一道關卡（第 2、3 節）。
 - **CWE 是弱點的「類型」**，CVE 是具體產品的「漏洞實例」；2026 CWE Top 25 第一次把漏洞實際被利用的指標納入評分（第 4 節）。
 - **2026 Top 25 前五名**：CWE-79（XSS）、CWE-78（作業系統指令注入）、CWE-89（SQL 注入）、CWE-306（關鍵功能缺少身分驗證）、CWE-284（存取控制不當）（第 4 節）。
-- **OWASP Top 10 最新版是 2025 版**；本文沒有讀到各項目的內容（第 5 節）。
+- **OWASP Top 10 最新版是 2025 版**：A01 存取控制失效仍是第 1，A03 軟體供應鏈失效與 A10 例外狀況處理不當是新的焦點；第 5 節並把它與 2026 CWE Top 25 交叉比對。
 - **網頁伺服器與嵌入式設備**：特別注意指令注入、缺少驗證、預設帳號與管理介面暴露（第 6 節）。
 
 ---
@@ -186,7 +186,30 @@
 
 - 【官方】owasp.org 的專案頁：「The most current released version is the OWASP Top 10 2025.」前一版是 2021 版。
 - 【官方】OWASP Top 10 是「a standard awareness document for developers and web application security」，代表對網頁應用最關鍵安全風險的「broad consensus」。
-- **本文沒有列出 2025 版的 10 個項目**：項目內容放在 `top10.owasp.org`，撰寫時這個環境連不到，所以不憑記憶補上。
+
+### 5.1 OWASP Top 10:2025 的 10 個項目
+
+【官方】項目編號與英文名稱取自 `top10.owasp.org/2025/`；「排名變化」欄取自各項目頁面的 Background 段落；**中文名稱是我的整理**。「對應的 2026 CWE Top 25」欄是我把各項目頁面「List of Mapped CWEs」裡的編號，和第 4.3 節的清單交叉比對的結果（【整理】）。
+
+| 項目 | 官方名稱 | 中文（整理） | 排名變化（官方 Background） | 對應的 2026 CWE Top 25 |
+|---|---|---|---|---|
+| A01 | Broken Access Control | 存取控制失效 | 維持第 1；受測應用 100% 都有某種存取控制問題 | CWE-22、200、284、862、863、918 |
+| A02 | Security Misconfiguration | 安全設定錯誤 | 從前一版第 5 名上升 | 無 |
+| A03 | Software Supply Chain Failures | 軟體供應鏈失效 | 社群調查中有 50% 受訪者排第 1；源自 2013 版的「Using Components with Known Vulnerabilities」 | 無 |
+| A04 | Cryptographic Failures | 加密機制失效 | 下降兩名到第 4 | 無 |
+| A05 | Injection | 注入 | 從第 3 下降到第 5 | CWE-20、77、78、79、89、94、98 |
+| A06 | Insecure Design | 不安全的設計 | 從第 4 下降到第 6 | CWE-269、434、693 |
+| A07 | Authentication Failures | 身分驗證失效 | 維持第 7，名稱略改 | CWE-287、288、306 |
+| A08 | Software or Data Integrity Failures | 軟體或資料完整性失效 | 維持第 8，名稱略改（原為「Software and Data Integrity Failures」） | CWE-502 |
+| A09 | Security Logging and Alerting Failures | 安全日誌與告警失效 | 維持第 9，名稱改為強調「告警」 | 無 |
+| A10 | Mishandling of Exceptional Conditions | 例外狀況處理不當 | 2025 年新增的類別，含 24 個 CWE，著重錯誤處理、邏輯錯誤等 | 無 |
+
+### 5.2 怎麼讀這兩份清單
+
+- 【整理】CWE Top 25 是**弱點類型**的排名，涵蓋所有軟體與硬體；OWASP Top 10 是**網頁應用風險類別**，一個類別包含很多 CWE。
+- 【整理】交叉比對的結果：2026 CWE Top 25 中的記憶體安全類（CWE-416、787、122、121、125）沒有出現在 OWASP Top 10:2025 任一項目的對應清單，因為 OWASP 聚焦網頁應用；嵌入式與 C／C++ 程式要另外注意這幾項。
+- 【整理】OWASP 有幾個類別（A02 設定錯誤、A03 供應鏈、A09 日誌與告警）沒有對應到 2026 CWE Top 25，但正好是第 3 節檢查清單裡的設定檢查、相依套件檢查與日誌告警。
+- 【建議】網頁應用以 OWASP Top 10 為主要檢查架構，程式碼層級再對照 CWE Top 25。
 
 ---
 
@@ -204,10 +227,11 @@
 
 ## 7. 驗證說明與限制
 
-- **只有第 4.1、4.3 節與第 5 節的部分內容來自官方頁面**（2026-12-19 讀取）：CWE 的定義、更新頻率、2026 Top 25 的名次與名稱，以及 OWASP Top 10 的最新版本。
+- **只有第 4.1、4.3 節與第 5 節的部分內容來自官方頁面**（2026-12-19 讀取）：CWE 的定義、更新頻率、2026 Top 25 的名次與名稱，以及 OWASP Top 10:2025 的版本、10 個項目、排名變化與各項目對應的 CWE 清單。
+- **第 5.1 節的對照欄是我的交叉比對**：只比對各項目頁面「List of Mapped CWEs」與 2026 CWE Top 25，沒有讀各項目的完整說明（Description、How to prevent 等）。
 - **第 1 到 3 節、第 4.2、4.4 節與第 6 節是一般性的整理與建議**，沒有對照 CIS Benchmarks、NIST 或其他標準逐條查證。
 - **檢查頻率是常見建議**，不是任何標準的要求。
-- **沒有讀到的**：OWASP Top 10 2025 的項目內容（`top10.owasp.org` 連不到）、CVE 與 CVSS 的官方說明、2026 Top 25 的評分方法細節（只讀了總覽頁與清單）。
+- **沒有讀到的**：OWASP Top 10:2025 各項目的完整說明與防範建議、CVE 與 CVSS 的官方說明、2026 Top 25 的評分方法細節（只讀了總覽頁與清單）。
 - **時效**：CWE Top 25 每年更新，CWE 清單每年更新三到四次，請以最新版為準。
 
 ---
@@ -223,6 +247,8 @@
 **【官方】owasp.org（2026-12-19 讀取）**
 
 - OWASP Top 10 專案頁：`https://owasp.org/www-project-top-ten/`
+- OWASP Top 10:2025 清單：`https://top10.owasp.org/2025/`
+- 各項目頁面：`https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/` 到 `https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/`（只讀 Background 段落與 List of Mapped CWEs）
 
 **本筆記庫**
 
