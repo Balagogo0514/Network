@@ -9,7 +9,7 @@
 | 筆記 | 內容 |
 |---|---|
 | [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取、嵌入式選型比較；附 5 張圖 |
-| [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 1 張圖 |
+| [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、記憶體溢位為什麼是漏洞、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 2 張圖 |
 
 ---
 
