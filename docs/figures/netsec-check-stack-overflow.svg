@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 476" role="img" aria-labelledby="t d">
+  <title id="t">為什麼溢位會變成漏洞：堆疊上的資料與控制資訊相鄰（示意）</title>
+  <desc id="d">示意圖，不是真實的記憶體配置。堆疊上由上往下依序是緩衝區、其他控制資料、返回位址，三者相鄰。左邊是正常情況：使用者輸入沒有超出緩衝區，返回位址保持原值，函式結束後跳回原本的位置繼續執行。右邊是溢位：使用者輸入超過緩衝區大小，多出來的資料往下蓋掉其他控制資料與返回位址，函式結束時跳到被改寫的位址，可能執行非預期的程式碼，或當掉。底部是防護：canary 偵測返回位址前的值有沒有被改，DEP 或 NX 讓資料區不能當程式碼執行，ASLR 與 PIE 讓位址難猜；官方說明這些只是縱深防禦，攻擊者常先用越界讀取洩漏位址來繞過。實際排列依編譯器與架構而異。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .14; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="474.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">為什麼溢位會變成漏洞：資料與控制資訊相鄰（示意）</text>
+
+  <text class="b" x="28" y="60">正常：寫入沒有超出緩衝區</text>
+  <text class="b" x="340" y="60">溢位：寫入超出緩衝區</text>
+
+  <rect class="acc" x="28" y="72" width="272" height="56"/>
+  <text class="b" x="40" y="96">緩衝區（例如 16 位元組）</text>
+  <text class="n m" x="40" y="116">放使用者輸入，沒有超出範圍</text>
+  <rect class="box" x="28" y="128" width="272" height="56"/>
+  <text class="b" x="40" y="152">其他控制資料</text>
+  <text class="n m" x="40" y="172">保持原值</text>
+  <rect class="good" x="28" y="184" width="272" height="56"/>
+  <text class="b" x="40" y="208">返回位址</text>
+  <text class="n m" x="40" y="228">原值：函式結束後要跳回的位置</text>
+
+  <path class="ln" d="M320.0,80.0 L320.0,232.0" marker-end="url(#a)"/>
+
+  <rect class="bad" x="340" y="72" width="272" height="56"/>
+  <text class="b" x="352" y="96">緩衝區（已寫滿）</text>
+  <text class="n m" x="352" y="116">使用者輸入超過 16 位元組</text>
+  <rect class="bad" x="340" y="128" width="272" height="56"/>
+  <text class="b" x="352" y="152">其他控制資料</text>
+  <text class="n m" x="352" y="172">被多出來的資料蓋掉</text>
+  <rect class="bad" x="340" y="184" width="272" height="56"/>
+  <text class="b" x="352" y="208">返回位址（被改寫）</text>
+  <text class="n m" x="352" y="228">可能變成攻擊者指定的值</text>
+
+  <text class="s" x="320" y="258" text-anchor="middle">中間箭頭：寫入方向，由上往下（示意）</text>
+
+  <rect class="good" x="28" y="272" width="272" height="72" rx="10"/>
+  <text class="b" x="40" y="296">函式結束</text>
+  <text class="n" x="40" y="316">跳回原本的位置，繼續正常執行</text>
+  <rect class="bad" x="340" y="272" width="272" height="72" rx="10"/>
+  <text class="b" x="352" y="296">函式結束</text>
+  <text class="n" x="352" y="316">跳到被改寫的位址</text>
+  <text class="n" x="352" y="336">可能執行非預期的程式碼，或當掉（官方）</text>
+
+  <rect class="box" x="16" y="360" width="608" height="80" rx="10"/>
+  <text class="b" x="28" y="382">防護（官方：只是縱深防禦，不是完整的解法）</text>
+  <text class="n" x="28" y="404">canary：偵測返回位址前的值有沒有被改；DEP／NX：資料區不能當程式碼執行</text>
+  <text class="n" x="28" y="426">ASLR／PIE：讓位址難猜；但攻擊者常先用越界讀取（CWE-125）洩漏位址來繞過</text>
+
+  <text class="s" x="320" y="462" text-anchor="middle">示意，不是真實的記憶體配置；實際排列依編譯器與架構而異（未驗證）</text>
+</svg>

@@ -1,14 +1,15 @@
 # Network 筆記庫
 
-網路相關的中文筆記集，沿用 AI-models 的文件結構，以繁體中文撰寫。目前只有第一篇，主題陸續補充。
+網路相關的中文筆記集，沿用 AI-models 的文件結構，以繁體中文撰寫。目前有兩篇，主題陸續補充。
 
-> 共 1 篇筆記。
+> 共 2 篇筆記。
 
 ## 文件分類
 
 | 筆記 | 內容 |
 |---|---|
-| [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取；附 3 張圖 |
+| [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取、嵌入式選型比較；附 5 張圖 |
+| [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、記憶體溢位為什麼是漏洞、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 2 張圖 |
 
 ---
 

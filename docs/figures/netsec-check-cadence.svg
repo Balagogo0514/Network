@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 552" role="img" aria-labelledby="t d">
+  <title id="t">網路安全檢查：多久做一次、做什麼（建議）</title>
+  <desc id="d">依頻率分成五組的檢查建議。每天或持續：看日誌與告警，例如異常登入與大量失敗登入；監控對外流量；確認備份成功。每週到每月：安裝安全更新；檢查帳號與多因素驗證；掃描自己主機開放的埠與服務；檢查憑證到期。每季到半年：弱點掃描；對照設定基準檢查；檢查權限與防火牆規則；實際做一次還原演練。每年或重大變更後：滲透測試，必須事先取得書面授權並約定範圍；事件應變演練；風險評估；教育訓練與釣魚演練。上線前是一道關卡：程式碼審查與相依套件漏洞檢查；對照 CWE Top 25；移除預設帳號、預設密碼與除錯介面；確認傳輸加密與錯誤訊息不洩漏內部資訊。頻率是常見的建議，不是某份標準的要求，請依系統風險調整。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="550.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">網路安全檢查：多久做一次、做什麼（建議）</text>
+
+  <rect class="acc" x="16" y="44" width="140" height="72" rx="10"/>
+  <text class="b" x="28" y="76">每天／持續</text>
+  <text class="s" x="28" y="96">頻率最高</text>
+  <rect class="box" x="168" y="44" width="456" height="72" rx="10"/>
+  <text class="n" x="180" y="74">日誌與告警：異常登入、大量失敗登入、非上班時間的管理操作</text>
+  <text class="n" x="180" y="96">監控對外流量；確認備份成功</text>
+  <path class="ln" d="M86.0,116.0 L86.0,128.0" marker-end="url(#a)"/>
+
+  <rect class="acc" x="16" y="128" width="140" height="72" rx="10"/>
+  <text class="b" x="28" y="160">每週～每月</text>
+  <rect class="box" x="168" y="128" width="456" height="72" rx="10"/>
+  <text class="n" x="180" y="158">安裝安全更新（作業系統、套件、韌體）</text>
+  <text class="n" x="180" y="180">帳號與多因素驗證；掃描自己主機開放的埠；憑證到期</text>
+  <path class="ln" d="M86.0,200.0 L86.0,212.0" marker-end="url(#a)"/>
+
+  <rect class="acc" x="16" y="212" width="140" height="72" rx="10"/>
+  <text class="b" x="28" y="244">每季～半年</text>
+  <rect class="box" x="168" y="212" width="456" height="72" rx="10"/>
+  <text class="n" x="180" y="242">弱點掃描；對照設定基準檢查系統與服務</text>
+  <text class="n" x="180" y="264">權限與防火牆規則（清掉過寬的規則）；實際做一次還原演練</text>
+  <path class="ln" d="M86.0,284.0 L86.0,296.0" marker-end="url(#a)"/>
+
+  <rect class="acc" x="16" y="296" width="140" height="72" rx="10"/>
+  <text class="b" x="28" y="328">每年／</text>
+  <text class="b" x="28" y="348">重大變更後</text>
+  <rect class="box" x="168" y="296" width="456" height="72" rx="10"/>
+  <text class="n" x="180" y="326">滲透測試：必須事先取得書面授權並約定範圍</text>
+  <text class="n" x="180" y="348">事件應變演練；風險評估；教育訓練與釣魚演練</text>
+
+  <rect class="bad" x="16" y="380" width="140" height="72" rx="10"/>
+  <text class="b" x="28" y="412">上線前</text>
+  <text class="s" x="28" y="432">每次上線的關卡</text>
+  <rect class="box" x="168" y="380" width="456" height="72" rx="10"/>
+  <text class="n" x="180" y="410">程式碼審查與相依套件漏洞檢查；對照 CWE Top 25</text>
+  <text class="n" x="180" y="432">移除預設帳號、預設密碼與除錯介面；加密與錯誤訊息</text>
+
+  <rect class="box" x="16" y="468" width="608" height="44" rx="10"/>
+  <text class="n m" x="28" y="495">頻率是常見的建議，不是某份標準的要求；請依系統風險調整</text>
+
+  <text class="s" x="320" y="536" text-anchor="middle">依筆記第 3 節整理；只對自己有權管理的系統進行掃描與測試</text>
+</svg>
