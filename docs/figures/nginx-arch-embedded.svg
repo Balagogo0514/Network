@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 580" role="img" aria-labelledby="t d">
+  <title id="t">嵌入式設備選網頁伺服器：要先問的三個問題（示意）</title>
+  <desc id="d">這是選型時要先問的問題的示意流程，不是實測，也沒有給任何數字門檻。第一個問題：RAM 與 flash 是否非常小；是的話，優先看更輕量的伺服器，例如 BusyBox httpd、uhttpd、lighttpd，並且 nginx 對最小的設備可能偏大，這兩點都是未驗證。第二個問題：是否需要 CGI，例如設定頁用 CGI 寫；需要的話，選直接支援 CGI 的伺服器，例如 Apache、lighttpd、uhttpd、BusyBox httpd（未驗證），而 nginx 的官方設定頁面只列出 FastCGI、uwsgi、SCGI 的模組，沒有列出 CGI 模組，所以要另接 FastCGI 等。第三個問題：是否需要反向代理、快取或很多連線；需要的話，nginx 是合理的選擇，因為它是事件驅動並提供反向代理與快取，但仍要看 RAM 與 flash 夠不夠。三個問題都不是的話，靜態檔案與簡單設定，nginx 或其他輕量伺服器都可以，此時看團隊熟悉度與維護成本。圖底說明：判斷門檻都是示意；只有 nginx 的授權、可裁減模組與 FastCGI 模組是查過官方頁面的，其他伺服器的特性沒有查證。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="578.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">嵌入式設備選網頁伺服器：先問三個問題（示意）</text>
+
+  <rect class="box" x="16" y="44" width="260" height="40" rx="10"/>
+  <text class="b" x="146" y="69" text-anchor="middle">嵌入式設備要提供網頁或 API</text>
+  <path class="ln" d="M146.0,84.0 L146.0,100.0" marker-end="url(#a)"/>
+
+  <rect class="acc" x="16" y="100" width="260" height="72" rx="10"/>
+  <text class="b" x="28" y="124">RAM 與 flash 非常小嗎？</text>
+  <text class="n m" x="28" y="146">（幾 MB 級；示意，沒有給門檻）</text>
+  <path class="ln" d="M276.0,136.0 L308.0,136.0" marker-end="url(#a)"/>
+  <text class="s" x="292" y="128" text-anchor="middle">是</text>
+  <rect class="box" x="308" y="100" width="316" height="72" rx="10"/>
+  <text class="b" x="320" y="122">優先看更輕量的伺服器（未驗證）</text>
+  <text class="n" x="320" y="142">BusyBox httpd、uhttpd、lighttpd</text>
+  <text class="n m" x="320" y="162">nginx 對最小的設備可能偏大（未驗證）</text>
+  <path class="ln" d="M146.0,172.0 L146.0,196.0" marker-end="url(#a)"/>
+  <text class="s" x="158" y="188">否</text>
+
+  <rect class="acc" x="16" y="196" width="260" height="72" rx="10"/>
+  <text class="b" x="28" y="220">需要 CGI 嗎？</text>
+  <text class="n m" x="28" y="242">（例如設定頁用 CGI 寫）</text>
+  <path class="ln" d="M276.0,232.0 L308.0,232.0" marker-end="url(#a)"/>
+  <text class="s" x="292" y="224" text-anchor="middle">是</text>
+  <rect class="box" x="308" y="196" width="316" height="72" rx="10"/>
+  <text class="b" x="320" y="218">選直接支援 CGI 的伺服器（未驗證）</text>
+  <text class="n" x="320" y="238">Apache、lighttpd、uhttpd、BusyBox httpd</text>
+  <text class="n m" x="320" y="258">nginx 需另接 FastCGI 等（官方頁面）</text>
+  <path class="ln" d="M146.0,268.0 L146.0,292.0" marker-end="url(#a)"/>
+  <text class="s" x="158" y="284">否</text>
+
+  <rect class="acc" x="16" y="292" width="260" height="72" rx="10"/>
+  <text class="b" x="28" y="316">需要反向代理、快取，或很多連線嗎？</text>
+  <text class="n m" x="28" y="338">（當閘道，把請求轉給本機的後端）</text>
+  <path class="ln" d="M276.0,328.0 L308.0,328.0" marker-end="url(#a)"/>
+  <text class="s" x="292" y="320" text-anchor="middle">是</text>
+  <rect class="good" x="308" y="292" width="316" height="72" rx="10"/>
+  <text class="b" x="320" y="314">nginx 是合理的選擇</text>
+  <text class="n" x="320" y="334">事件驅動、反向代理與快取（官方，第 3、6、7 節）</text>
+  <text class="n m" x="320" y="354">仍要看 RAM 與 flash 夠不夠（建議）</text>
+  <path class="ln" d="M146.0,364.0 L146.0,388.0" marker-end="url(#a)"/>
+  <text class="s" x="158" y="380">否</text>
+
+  <rect class="box" x="16" y="388" width="608" height="56" rx="10"/>
+  <text class="b" x="28" y="412">靜態檔案與簡單設定：nginx 或其他輕量伺服器都可以（未驗證）</text>
+  <text class="n m" x="28" y="432">此時看團隊熟悉度與維護成本（建議）</text>
+
+  <rect class="bad" x="16" y="460" width="608" height="76" rx="10"/>
+  <text class="b" x="28" y="482">這張圖的限制</text>
+  <text class="n m" x="28" y="504">判斷門檻都是示意，沒有數據；Apache、lighttpd、uhttpd、BusyBox httpd 的特性沒有查證（未驗證）</text>
+  <text class="n m" x="28" y="522">只有 nginx 的授權、可裁減模組、FastCGI 模組查過官方頁面（官方）</text>
+
+  <text class="s" x="320" y="564" text-anchor="middle">依筆記第 8 節整理的概念圖，不是實測</text>
+</svg>

@@ -8,7 +8,7 @@
 
 | 筆記 | 內容 |
 |---|---|
-| [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取；附 4 張圖 |
+| [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取、嵌入式選型比較；附 5 張圖 |
 
 ---
 

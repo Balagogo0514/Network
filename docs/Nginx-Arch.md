@@ -13,7 +13,8 @@
 - **請求依序通過 11 個 phase**，模組在 phase 上註冊 handler（第 5 節）。
 - **反向代理**：location 裡用 `proxy_pass` 轉給後端；多台後端用 `upstream`，預設 round-robin（第 6 節）。
 - **快取**：`proxy_cache_path` 定義快取，`proxy_cache` 在 location 啟用；有 cache manager 與 cache loader 兩個特殊行程（第 7 節）。
-- **沒有涵蓋**：TLS、HTTP/2、stream 與 mail、Nginx Plus；各指令屬於哪個 context 也沒有逐一核對（第 8 節）。
+- **嵌入式選型**：「嵌入式都用 nginx」不準確，資源很受限的設備常見更輕量的伺服器。nginx 的優勢是事件驅動、反向代理與快取；官方設定頁面沒有列出 CGI 模組，需要 CGI 時要另接 FastCGI。Apache 與其他伺服器的特性沒有查證（第 8 節）。
+- **沒有涵蓋**：TLS、HTTP/2、stream 與 mail、Nginx Plus；各指令屬於哪個 context 也沒有逐一核對（第 9 節）。
 
 ---
 
@@ -316,7 +317,43 @@ location / {
 
 ---
 
-## 8. 驗證說明與限制
+## 8. 嵌入式選型：nginx 與其他網頁伺服器
+
+【整理】這一節回答一個常見的說法：「嵌入式系統都用 nginx，不用 Apache」。先更正前提，再比較。**nginx 一側**的幾項事實查過 nginx.org 官方頁面（2026-12-18 讀取）；**Apache、lighttpd、uhttpd、BusyBox httpd 一側沒有查證**（這個環境連不到它們的官方網站），一律標【未驗證】。沒有統計，沒有實測。
+
+![嵌入式設備選網頁伺服器的選型流程（示意）：先問 RAM 與 flash 是否非常小，是的話優先看 BusyBox httpd、uhttpd、lighttpd 這類更輕量的伺服器，nginx 對最小的設備可能偏大（未驗證）；否則問是否需要 CGI，需要就選直接支援 CGI 的伺服器，nginx 官方設定頁面只列 FastCGI、uwsgi、SCGI 模組，需另接 FastCGI 等；否則問是否需要反向代理、快取或很多連線，需要的話 nginx 是合理的選擇，仍要看 RAM 與 flash 夠不夠；都不是的話 nginx 或其他輕量伺服器都可以，看團隊熟悉度與維護成本；所有判斷門檻都是示意，只有 nginx 的授權、可裁減模組與 FastCGI 模組查過官方頁面](figures/nginx-arch-embedded.svg)
+
+### 8.1 先更正前提
+
+- 【未驗證】「嵌入式都用 nginx」不準確。資源很受限的設備，常見的是更輕量的伺服器，例如 BusyBox httpd、uhttpd（OpenWrt 的預設）、lighttpd、Boa、mini_httpd、GoAhead，或廠商自製。
+- 【未驗證】nginx 比較常出現在資源較充裕的設備，例如網通閘道、NAS、IoT gateway、邊緣設備。這是我的一般理解，**沒有統計數據**。
+
+### 8.2 比較表
+
+| 維度 | nginx | Apache | lighttpd、uhttpd、BusyBox httpd |
+|---|---|---|---|
+| **記憶體模型** | 【官方】事件驅動，每個 worker 一個事件迴圈（第 3 節） | 【未驗證】傳統的 prefork、worker 模式每條連線佔一個行程或執行緒；2.4 另有 event 模式，差距已比早期小 | 【未驗證】一般認為較輕量，各有取捨，沒有逐一查證 |
+| **CGI** | 【官方】`configure` 頁面只列出 FastCGI、uwsgi、SCGI 的模組，**沒有列出 CGI 模組**（官方沒有明說「不支援 CGI」，這是我從模組清單的整理） | 【未驗證】有 CGI 相關模組 | 【未驗證】多半可直接支援 CGI |
+| **反向代理與快取** | 【官方】`proxy_pass`、`upstream`、`proxy_cache`（第 6、7 節） | 【未驗證】有代理模組 | 【未驗證】功能不一，沒有查證 |
+| **模組裁減** | 【官方】`configure` 頁面有一整排 `--without-http_*_module` 選項，可在編譯時關閉，例如 `--without-http_fastcgi_module`、`--without-http_gzip_module`、`--without-http_proxy_module` | 【未驗證】可選擇要載入的模組 | 【未驗證】沒有查證 |
+| **授權** | 【官方】`LICENSE` 是 BSD 類條款（重新散布須保留版權聲明與免責聲明） | 【未驗證】Apache License 2.0 | 【未驗證】沒有查證 |
+
+### 8.3 選型的考量
+
+- 【建議】先問四件事：RAM 與 flash 有多大、是否需要 CGI（例如設定頁用 CGI 寫）、是否需要反向代理或快取或很多連線、團隊熟悉哪一個。圖中的門檻都是示意，本文沒有給數字。
+- 【整理】nginx 的優勢主要來自第 3、6、7 節：事件驅動、反向代理與快取；它沒有 CGI 模組，需要 CGI 時要另接 FastCGI 等。
+- 【未驗證】對最小的設備，nginx 可能偏大，輕量伺服器更合適；這點沒有量過體積。
+- 【建議】決定之前，在目標硬體上實測 RAM 占用、flash 體積與延遲，本文沒有做。
+
+### 8.4 本節的限制
+
+- **沒有統計**：「哪個用得多」沒有任何數據支持。
+- **只有 nginx 一側查過官方頁面**：授權、可裁減模組、FastCGI 與 CGI 的模組清單來自 `https://nginx.org/LICENSE`、`https://nginx.org/en/docs/configure.html` 與 `https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html`。
+- **其他伺服器的特性都是一般理解**，沒有查證版本差異；請以各自的官方文件為準。
+
+---
+
+## 9. 驗證說明與限制
 
 - **沒有實測。** 我沒有安裝或執行過 Nginx，沒有驗證任何設定或數值。
 - **來源是文件的原始檔，不是網站頁面**：`nginx.org` 在撰寫時連不上（DNS 無法解析），我讀的是 GitHub `nginx/nginx.org` `main` 分支的 XML；措辭與版本可能和線上版不同。
@@ -324,6 +361,7 @@ location / {
 - **5.2.1 的來源不同**：第 5.2.1 節來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_http_core_module` 頁面（只讀了 `location` 一節），與全文其餘章節的 GitHub XML 來源不同；predicate location 標示為 1.31.5 加入，你的版本可能沒有。
 - **2.6 的來源不同**：第 2.6 節的指令說明來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_core_module` 頁面（只讀了 `worker_connections`、`worker_rlimit_nofile`、`worker_processes`、`accept_mutex`、`multi_accept` 等幾個指令），與全文其餘章節的 GitHub XML 來源不同；其中的估算與示意數字是我的推論，沒有實測。
 - **圖 `nginx-arch-concurrency.svg`**：2.6 的概念與估算示意圖，只整理 2.6、第 2.2 節與第 3 節已有的內容；圖中「約 worker_processes × worker_connections」「一個客戶端佔兩條連線」「約為額度的一半」與 4 × 512 的算式都是【推論】或示意，不是實測。
+- **第 8 節的來源與圖**：第 8 節 nginx 一側的事實來自 2026-12-18 讀取的 nginx.org 渲染頁面（`LICENSE`、`configure`、`ngx_http_fastcgi_module`，只看了授權文字、模組選項清單與模組簡介）；Apache、lighttpd、uhttpd、BusyBox httpd 的特性**沒有查證**。圖 `nginx-arch-embedded.svg` 是選型的示意流程，判斷門檻沒有數據，不是實測。
 - **圖與 5.2.1 不一致**：圖 `nginx-arch-request.svg` 只畫了前綴與正規表示式兩步，**尚未包含** `=`、`^~` 修飾符與 predicate location，本次沒有改圖。
 - **沒有查到的**：
   - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
@@ -331,12 +369,13 @@ location / {
   - 「non-blocking」字樣（沒有出現；第 3 節已標明是我的歸納）。
   - 各指令屬於哪個 context、location 在哪個 phase 選出、常見指令對應的 phase。
   - `least_time` 是否為商業版功能。
+  - 第 8 節中 Apache、lighttpd、uhttpd、BusyBox httpd、Boa、mini_httpd、GoAhead 的特性與嵌入式設備的實際使用比例。
 - **沒有涵蓋**：TLS／HTTPS、HTTP/2 與 HTTP/3、`stream` 與 `mail` 模組、Nginx Plus、效能調校的完整清單、日誌與監控、安全強化。
 - **版本**：文件原始檔對應 `main` 分支；你使用的 Nginx 版本可能有差異。
 
 ---
 
-## 9. 參考
+## 10. 參考
 
 **【官方】nginx.org 文件原始檔（GitHub `nginx/nginx.org`，`main` 分支）**
 
@@ -349,4 +388,12 @@ location / {
 - `xml/en/docs/http/ngx_http_upstream_module.xml`
 - `xml/en/docs/http/ngx_http_proxy_module.xml`（前約 4 萬字元逐字）
 
-對應的網站頁面（撰寫時連不上，未開啟）：`https://nginx.org/en/docs/` 下的同名頁面。
+**【官方】nginx.org 渲染後的頁面（2026-12-18 讀取，補充 2.6、5.2.1、第 8 節）**
+
+- `https://nginx.org/en/docs/ngx_core_module.html`（2.6）
+- `https://nginx.org/en/docs/http/ngx_http_core_module.html`（5.2.1，只讀 `location` 一節）
+- `https://nginx.org/en/docs/configure.html`（第 8 節）
+- `https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html`（第 8 節）
+- `https://nginx.org/LICENSE`（第 8 節）
+
+上面「文件原始檔」清單對應的其他網站頁面，撰寫時連不上，未開啟。
