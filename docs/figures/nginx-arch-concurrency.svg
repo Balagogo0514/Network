@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 650" role="img" aria-labelledby="t d">
+  <title id="t">Nginx 怎麼同時撐很多連線：worker 的事件迴圈與連線額度</title>
+  <desc id="d">很多客戶端同時連進 Nginx，由多個 worker 行程分攤。每個 worker 以事件迴圈（Linux 上用 epoll）處理自己的連線，每個 worker 的連線額度由 worker_connections 決定，預設 512，而且包含與後端的連線，不只是客戶端。同時連線的上限約為 worker_processes 乘以 worker_connections（推論），並且不能超過檔案數上限，可用 worker_rlimit_nofile 調整（官方）。示意：預設下 4 個 worker 約 4 乘 512 等於 2,048 條連線，算式為推論，不是實測。當 Nginx 當反向代理時，一個客戶端通常佔兩條連線：客戶端到 worker，以及 worker 到 upstream 後端（推論），所以能同時服務的客戶端約為額度的一半。風險：worker 被阻塞時，同一個 worker 上的所有連線都會變慢，因為它們共用一個事件迴圈（開發指南的警告加推論）。這是依 nginx.org 文件整理的概念圖與估算示意，不是實測。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .mono { font-variant-ligatures: none; font-family: "JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace; font-size: 11.5px; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="648.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">Nginx 怎麼同時撐很多連線：事件迴圈加連線額度</text>
+
+  <rect class="box" x="16" y="44" width="608" height="64" rx="10"/>
+  <text class="b" x="30" y="68">很多客戶端同時連進來</text>
+  <text class="n m" x="30" y="90">每個 worker 同時服務很多條連線（一個事件迴圈處理，見第 3 節）</text>
+  <path class="ln" d="M320.0,108.0 L320.0,132.0" marker-end="url(#a)"/>
+  <text class="s" x="332" y="124">分給各個 worker</text>
+
+  <rect class="good" x="16" y="132" width="608" height="168" rx="10"/>
+  <text class="b" x="30" y="156">worker 行程（數量：worker_processes）</text>
+  <rect class="box" x="30" y="168" width="184" height="100" rx="8"/>
+  <text class="n b" x="40" y="190">worker 1</text>
+  <text class="n" x="40" y="210">事件迴圈（Linux 上用 epoll）</text>
+  <text class="n" x="40" y="230">連線額度（預設 512）</text>
+  <text class="mono m" x="40" y="250">worker_connections</text>
+  <rect class="box" x="226" y="168" width="184" height="100" rx="8"/>
+  <text class="n b" x="236" y="190">worker 2</text>
+  <text class="n" x="236" y="210">事件迴圈（Linux 上用 epoll）</text>
+  <text class="n" x="236" y="230">連線額度（預設 512）</text>
+  <text class="mono m" x="236" y="250">worker_connections</text>
+  <rect class="box" x="422" y="168" width="184" height="100" rx="8"/>
+  <text class="n b" x="432" y="190">worker N</text>
+  <text class="n" x="432" y="210">事件迴圈（Linux 上用 epoll）</text>
+  <text class="n" x="432" y="230">連線額度（預設 512）</text>
+  <text class="mono m" x="432" y="250">worker_connections</text>
+  <text class="n m" x="30" y="288">額度包含與後端的連線，不只是客戶端的連線（官方）</text>
+
+  <rect class="acc" x="16" y="316" width="608" height="104" rx="10"/>
+  <text class="b" x="30" y="340">同時連線上限怎麼估</text>
+  <text class="n" x="30" y="362">約 worker_processes × worker_connections（推論）</text>
+  <text class="n" x="30" y="384">不能超過檔案數上限，可用 worker_rlimit_nofile 調整（官方）</text>
+  <text class="n m" x="30" y="406">示意：預設下 4 個 worker 約 4 × 512 = 2,048 條（算式為推論，非實測）</text>
+
+  <text class="b" x="16" y="446">反向代理時，一個客戶端通常佔兩條連線（推論）</text>
+  <rect class="box" x="16" y="460" width="150" height="56" rx="10"/>
+  <text class="n b" x="28" y="482">客戶端</text>
+  <text class="n m" x="28" y="502">連到 worker</text>
+  <path class="ln" d="M166.0,488.0 L245.0,488.0" marker-end="url(#a)"/>
+  <text class="s" x="205" y="480" text-anchor="middle">連線 1</text>
+  <rect class="good" x="245" y="460" width="150" height="56" rx="10"/>
+  <text class="n b" x="257" y="482">worker</text>
+  <text class="n m" x="257" y="502">處理並轉送</text>
+  <path class="ln" d="M395.0,488.0 L474.0,488.0" marker-end="url(#a)"/>
+  <text class="s" x="434" y="480" text-anchor="middle">連線 2</text>
+  <rect class="box" x="474" y="460" width="150" height="56" rx="10"/>
+  <text class="n b" x="486" y="482">upstream 後端</text>
+  <text class="n m" x="486" y="502">proxy_pass 轉給它</text>
+  <text class="n m" x="320" y="538" text-anchor="middle">所以能同時服務的客戶端，約為連線額度的一半（推論）</text>
+
+  <rect class="bad" x="16" y="552" width="608" height="62" rx="10"/>
+  <text class="b" x="30" y="574">風險：worker 被阻塞時，同一個 worker 上的連線都會變慢</text>
+  <text class="n m" x="30" y="596">開發指南要求不要阻塞整個行程；這些連線共用一個事件迴圈（官方警告加推論）</text>
+
+  <text class="s" x="320" y="638" text-anchor="middle">依 nginx.org 文件整理；概念圖與估算為示意，不是實測</text>
+</svg>

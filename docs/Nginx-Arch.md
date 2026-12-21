@@ -13,7 +13,8 @@
 - **請求依序通過 11 個 phase**，模組在 phase 上註冊 handler（第 5 節）。
 - **反向代理**：location 裡用 `proxy_pass` 轉給後端；多台後端用 `upstream`，預設 round-robin（第 6 節）。
 - **快取**：`proxy_cache_path` 定義快取，`proxy_cache` 在 location 啟用；有 cache manager 與 cache loader 兩個特殊行程（第 7 節）。
-- **沒有涵蓋**：TLS、HTTP/2、stream 與 mail、Nginx Plus；各指令屬於哪個 context 也沒有逐一核對（第 8 節）。
+- **嵌入式選型**：「嵌入式都用 nginx」不準確，資源很受限的設備常見更輕量的伺服器。nginx 的優勢是事件驅動、反向代理與快取；官方設定頁面沒有列出 CGI 模組，需要 CGI 時要另接 FastCGI。Apache 與其他伺服器的特性沒有查證（第 8 節）。
+- **沒有涵蓋**：TLS、HTTP/2、stream 與 mail、Nginx Plus；各指令屬於哪個 context 也沒有逐一核對（第 9 節）。
 
 ---
 
@@ -65,11 +66,41 @@
 - 【官方】development_guide：listen socket 依 listening 物件建立（「Listen sockets are created based on the listening objects.」）；目前的 cycle 由 worker 在啟動時繼承（「inherited by nginx workers as they start」）。
 - 【官方】binary 升級時，「The master process starts a new nginx binary and passes in a list of all listen sockets to its init cycle.」
 - 【未驗證】一般理解是 master 在啟動時建立 listen socket、worker 繼承它們；上面三句是我讀到的原文，**沒有任何一句逐字說「master 綁定 socket」**，這個說法我沒有逐字確認。
-- 文件原始檔裡**沒有出現** `accept_mutex` 與 `reuseport`，所以本文不談 worker 如何分攤 accept。
+- 文件原始檔裡**沒有出現** `accept_mutex` 與 `reuseport`；`accept_mutex` 的官方說明見 2.6（來自 nginx.org 渲染頁面），`reuseport` 只在該說明裡被提到，本文不展開。
 
 ### 2.5 快取相關的特殊行程
 
 【官方】proxy_cache_path：「The special "cache manager" process monitors the maximum cache size set by the max_size parameter」；「A minute after the start the special "cache loader" process is activated. It loads information about previously cached data stored on file system into a cache zone.」（見第 7 節）。
+
+### 2.6 同時連線數怎麼估算
+
+![Nginx 怎麼同時撐很多連線：很多客戶端同時連進來，由多個 worker 行程分攤；每個 worker 以事件迴圈處理連線，Linux 上用 epoll，連線額度由 worker_connections 決定，預設 512，且包含與後端的連線（官方）；同時連線上限約為 worker_processes 乘以 worker_connections（推論），不能超過檔案數上限，可用 worker_rlimit_nofile 調整（官方）；示意算式 4 乘 512 等於 2,048 條，不是實測；反向代理時一個客戶端通常佔兩條連線（推論），所以能服務的客戶端約為額度的一半；風險是 worker 被阻塞時，同一個 worker 上的連線都會變慢](figures/nginx-arch-concurrency.svg)
+
+【官方】ngx_core_module（2026-12-18 讀取的 nginx.org 渲染頁面）：
+
+| 指令 | 官方說明（重點） | 預設 | context |
+|---|---|---|---|
+| `worker_connections` | 每個 worker 可同時開啟的連線上限；這個數字「includes all connections (e.g. connections with proxied servers, among others), not only connections with clients」 | `512` | `events` |
+| `worker_rlimit_nofile` | 調整 worker 可開啟檔案數的上限（RLIMIT_NOFILE），可「without restarting the main process」 | 無 | `main` |
+| `worker_processes` | 最佳值取決於 CPU 核心數、存放資料的硬碟數量與負載型態；有疑問時從核心數開始（`auto`） | `1` | `main` |
+| `accept_mutex` | 開啟時 worker 輪流接受新連線；關閉時所有 worker 都會被通知，新連線量低時有些 worker 可能「waste system resources」。支援 `EPOLLEXCLUSIVE` 的系統或使用 `reuseport` 時不需要開；1.11.3 以前預設為 `on` | `off` | `events` |
+| `multi_accept` | 關閉時 worker 一次接受一條新連線；開啟時一次接受所有等待中的新連線 | `off` | `events` |
+
+【官方】`worker_connections` 頁面還寫明：實際同時連線數「cannot exceed the current limit on the maximum number of open files」，這個限制可由 `worker_rlimit_nofile` 調整。
+
+**估算方式**
+
+- 【推論】同時連線的上限約為 `worker_processes × worker_connections`，**而且受檔案數上限限制**（官方只寫了後者，乘法是我的推論）。
+- 【推論】當反向代理時，一個客戶端通常同時佔用「客戶端到 Nginx」與「Nginx 到後端」兩條連線，所以能同時服務的客戶端數大約是連線額度的一半。官方只說了連線數「包含與被代理伺服器的連線」，「一半」是我的類推。
+- **示意（不是實測）**：預設值下 4 個 worker 只有約 4 × 512 = 2,048 條連線；若要同時服務約 2 萬個客戶端並反向代理，需要約 4 萬條連線額度，例如 4 個 worker 各 10,000，同時要確認檔案數上限也不低於這個數字。
+
+**連線數以外的瓶頸**
+
+- 【官方】事件迴圈由同一個 worker 上的所有連線共用，開發指南要求用「asynchronous interface」且「don't block whole process」的函式庫（見第 3 節）。【推論】worker 一旦被阻塞，同一個 worker 上的連線都會被拖慢。
+- 【未驗證】每條連線都高頻傳資料、做 TLS 或壓縮時，瓶頸會變成 CPU 與頻寬；反向代理時，後端的處理能力與連線池也會限制實際吞吐。本次沒有查證這幾項。
+- **連線數不等於應用程式的登入 session 數**：Nginx 的上限是連線；後端應用有多少 session 是另一件事。
+
+【建議】實際能撐多少連線，要在自己的環境做壓力測試；本文沒有實測，上面的數字只是估算方式的示意。
 
 ---
 
@@ -141,6 +172,87 @@
 
 【整理】所以前綴 location 看「最具體」，與設定檔順序無關；正規表示式 location 看設定檔順序，第一個符合就停。
 
+【官方】上面三步是 request_processing 的簡化說法。`ngx_http_core_module` 的 `location` 頁面把順序寫得更完整：正規表示式都不符合時，會再依設定檔順序檢查 **predicate location**（頁面標示 1.31.5 加入），都不符合才用先前記住的前綴；另外還有 `=`、`^~` 等修飾符會改變流程。完整說明見 5.2.1。
+
+### 5.2.1 location 的修飾符與完整比對順序
+
+【官方】ngx_http_core_module（`location` 指令頁面，2026-12-18 讀取的 nginx.org 渲染頁面）。語法：`location [ = | ~ | ~* | ^~ ] uri { ... }`、`location $variable { ... }`、`location @name { ... }`；context 為 `server`、`location`。
+
+**比對的對象**：「The matching is performed against a normalized URI」——先解碼 `%XX`、處理相對路徑 `.` 與 `..`，並把連續的斜線壓成一個。
+
+**三種寫法與修飾符**
+
+| 寫法 | 官方說明（重點） |
+|---|---|
+| 前綴字串（無修飾符） | 以前綴字串定義；符合時取「longest matching prefix」並先記住 |
+| `~` | 正規表示式，區分大小寫（case-sensitive） |
+| `~*` | 正規表示式，不區分大小寫（case-insensitive） |
+| `^~` | 前綴字串；「If the longest matching prefix location has the "^~" modifier, then regular expressions and predicate locations are not checked.」 |
+| `=` | 精確比對；「If an exact match is found, the search terminates.」這種 location 不能再包含巢狀 location |
+| `$變數`（predicate） | 變數值「not empty and is not equal to "0"」就符合；頁面標示 1.31.5 加入 |
+| `@名稱`（named） | 不用於一般請求，只用於轉址；不能巢狀，也不能包含巢狀 location |
+
+**完整順序**（【官方】原文的整理，依序進行）：
+
+1. 先檢查所有前綴 location，選出最長的符合者並**先記住**。
+2. 若它帶 `^~`，到此為止，直接採用它。
+3. 否則依設定檔順序檢查正規表示式，**第一個符合就採用**。
+4. 都不符合時，依設定檔順序檢查 predicate location。
+5. 仍沒有符合的，用第 1 步記住的前綴 location。
+
+`=` 的精確比對在這之前就會結束搜尋；官方的說法是，若 `/` 請求很頻繁，寫 `location = /` 可以加快處理，因為「search terminates right after the first comparison」。
+
+**官方範例**（逐字，設定內容為 configuration A 到 F 的占位）：
+
+```nginx
+location = / {
+    [ configuration A ]
+}
+
+location / {
+    [ configuration B ]
+}
+
+location /documents/ {
+    [ configuration C ]
+}
+
+location ^~ /images/ {
+    [ configuration D ]
+}
+
+location ~* \.(gif|jpg|jpeg)$ {
+    [ configuration E ]
+}
+
+location $arg_pred {
+    [ configuration F ]
+}
+```
+
+| 請求 | 符合 | 原因（【整理】對照上面的順序） |
+|---|---|---|
+| `/` | A | `=` 精確比對，搜尋直接結束 |
+| `/index.html` | B | 只有 `/` 前綴符合，沒有正規表示式或 predicate 符合 |
+| `/documents/document.html` | C | 最長前綴是 `/documents/`，沒有正規表示式符合 |
+| `/images/1.gif` | D | 最長前綴 `/images/` 帶 `^~`，不再檢查正規表示式（否則 E 會符合） |
+| `/documents/1.jpg` | E | 最長前綴是 `/documents/`，但正規表示式 E 符合，所以蓋過前綴 |
+| `/documents/index.html?pred=1` | F | 前綴 C 先記住，沒有正規表示式符合，predicate F 符合（`$arg_pred` 值為 `1`） |
+
+**尾端斜線的特例**（【官方】）：前綴字串以 `/` 結尾，又由 `proxy_pass`、`fastcgi_pass`、`uwsgi_pass`、`scgi_pass`、`memcached_pass` 或 `grpc_pass` 處理時，對「去掉尾端斜線」的請求會回 **301** 並導向補上斜線的網址。官方的避免方式是再定義一個精確的 location：
+
+```nginx
+location /user/ {
+    proxy_pass http://user.example.com;
+}
+
+location = /user {
+    proxy_pass http://login.example.com;
+}
+```
+
+【建議】正規表示式是「先寫先贏」，範圍較窄的寫在前面；要確認某個請求實際落到哪個 location，請在自己的環境測，本文沒有實測。
+
 ### 5.3 11 個 phase
 
 【官方】development_guide（HTTP Phases）：「Each HTTP request passes through a sequence of phases.」phase 依序處理，到了該 phase 才呼叫它的 handler；模組可以在大部分 phase 註冊 handler（「Module-specific handlers can be registered in most phases」）。
@@ -205,23 +317,65 @@ location / {
 
 ---
 
-## 8. 驗證說明與限制
+## 8. 嵌入式選型：nginx 與其他網頁伺服器
+
+【整理】這一節回答一個常見的說法：「嵌入式系統都用 nginx，不用 Apache」。先更正前提，再比較。**nginx 一側**的幾項事實查過 nginx.org 官方頁面（2026-12-18 讀取）；**Apache、lighttpd、uhttpd、BusyBox httpd 一側沒有查證**（這個環境連不到它們的官方網站），一律標【未驗證】。沒有統計，沒有實測。
+
+![嵌入式設備選網頁伺服器的選型流程（示意）：先問 RAM 與 flash 是否非常小，是的話優先看 BusyBox httpd、uhttpd、lighttpd 這類更輕量的伺服器，nginx 對最小的設備可能偏大（未驗證）；否則問是否需要 CGI，需要就選直接支援 CGI 的伺服器，nginx 官方設定頁面只列 FastCGI、uwsgi、SCGI 模組，需另接 FastCGI 等；否則問是否需要反向代理、快取或很多連線，需要的話 nginx 是合理的選擇，仍要看 RAM 與 flash 夠不夠；都不是的話 nginx 或其他輕量伺服器都可以，看團隊熟悉度與維護成本；所有判斷門檻都是示意，只有 nginx 的授權、可裁減模組與 FastCGI 模組查過官方頁面](figures/nginx-arch-embedded.svg)
+
+### 8.1 先更正前提
+
+- 【未驗證】「嵌入式都用 nginx」不準確。資源很受限的設備，常見的是更輕量的伺服器，例如 BusyBox httpd、uhttpd（OpenWrt 的預設）、lighttpd、Boa、mini_httpd、GoAhead，或廠商自製。
+- 【未驗證】nginx 比較常出現在資源較充裕的設備，例如網通閘道、NAS、IoT gateway、邊緣設備。這是我的一般理解，**沒有統計數據**。
+
+### 8.2 比較表
+
+| 維度 | nginx | Apache | lighttpd、uhttpd、BusyBox httpd |
+|---|---|---|---|
+| **記憶體模型** | 【官方】事件驅動，每個 worker 一個事件迴圈（第 3 節） | 【未驗證】傳統的 prefork、worker 模式每條連線佔一個行程或執行緒；2.4 另有 event 模式，差距已比早期小 | 【未驗證】一般認為較輕量，各有取捨，沒有逐一查證 |
+| **CGI** | 【官方】`configure` 頁面只列出 FastCGI、uwsgi、SCGI 的模組，**沒有列出 CGI 模組**（官方沒有明說「不支援 CGI」，這是我從模組清單的整理） | 【未驗證】有 CGI 相關模組 | 【未驗證】多半可直接支援 CGI |
+| **反向代理與快取** | 【官方】`proxy_pass`、`upstream`、`proxy_cache`（第 6、7 節） | 【未驗證】有代理模組 | 【未驗證】功能不一，沒有查證 |
+| **模組裁減** | 【官方】`configure` 頁面有一整排 `--without-http_*_module` 選項，可在編譯時關閉，例如 `--without-http_fastcgi_module`、`--without-http_gzip_module`、`--without-http_proxy_module` | 【未驗證】可選擇要載入的模組 | 【未驗證】沒有查證 |
+| **授權** | 【官方】`LICENSE` 是 BSD 類條款（重新散布須保留版權聲明與免責聲明） | 【未驗證】Apache License 2.0 | 【未驗證】沒有查證 |
+
+### 8.3 選型的考量
+
+- 【建議】先問四件事：RAM 與 flash 有多大、是否需要 CGI（例如設定頁用 CGI 寫）、是否需要反向代理或快取或很多連線、團隊熟悉哪一個。圖中的門檻都是示意，本文沒有給數字。
+- 【整理】nginx 的優勢主要來自第 3、6、7 節：事件驅動、反向代理與快取；它沒有 CGI 模組，需要 CGI 時要另接 FastCGI 等。
+- 【未驗證】對最小的設備，nginx 可能偏大，輕量伺服器更合適；這點沒有量過體積。
+- 【建議】決定之前，在目標硬體上實測 RAM 占用、flash 體積與延遲，本文沒有做。
+
+### 8.4 本節的限制
+
+- **沒有統計**：「哪個用得多」沒有任何數據支持。
+- **只有 nginx 一側查過官方頁面**：授權、可裁減模組、FastCGI 與 CGI 的模組清單來自 `https://nginx.org/LICENSE`、`https://nginx.org/en/docs/configure.html` 與 `https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html`。
+- **其他伺服器的特性都是一般理解**，沒有查證版本差異；請以各自的官方文件為準。
+
+---
+
+## 9. 驗證說明與限制
 
 - **沒有實測。** 我沒有安裝或執行過 Nginx，沒有驗證任何設定或數值。
 - **來源是文件的原始檔，不是網站頁面**：`nginx.org` 在撰寫時連不上（DNS 無法解析），我讀的是 GitHub `nginx/nginx.org` `main` 分支的 XML；措辭與版本可能和線上版不同。
 - **讀到的完整度**：beginners_guide、request_processing、events、load_balancing、ngx_core_module、ngx_http_upstream_module 完整讀到；development_guide（約 22 萬字元）以分段方式完整讀到；ngx_http_proxy_module 只有前約 4 萬字元逐字，其餘為摘要（`proxy_pass` 的詳細說明沒有逐字讀到，所以本文只引用 beginners_guide 的例子）。
+- **5.2.1 的來源不同**：第 5.2.1 節來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_http_core_module` 頁面（只讀了 `location` 一節），與全文其餘章節的 GitHub XML 來源不同；predicate location 標示為 1.31.5 加入，你的版本可能沒有。
+- **2.6 的來源不同**：第 2.6 節的指令說明來自 2026-12-18 讀取的 nginx.org 渲染後的 `ngx_core_module` 頁面（只讀了 `worker_connections`、`worker_rlimit_nofile`、`worker_processes`、`accept_mutex`、`multi_accept` 等幾個指令），與全文其餘章節的 GitHub XML 來源不同；其中的估算與示意數字是我的推論，沒有實測。
+- **圖 `nginx-arch-concurrency.svg`**：2.6 的概念與估算示意圖，只整理 2.6、第 2.2 節與第 3 節已有的內容；圖中「約 worker_processes × worker_connections」「一個客戶端佔兩條連線」「約為額度的一半」與 4 × 512 的算式都是【推論】或示意，不是實測。
+- **第 8 節的來源與圖**：第 8 節 nginx 一側的事實來自 2026-12-18 讀取的 nginx.org 渲染頁面（`LICENSE`、`configure`、`ngx_http_fastcgi_module`，只看了授權文字、模組選項清單與模組簡介）；Apache、lighttpd、uhttpd、BusyBox httpd 的特性**沒有查證**。圖 `nginx-arch-embedded.svg` 是選型的示意流程，判斷門檻沒有數據，不是實測。
+- **圖與 5.2.1 不一致**：圖 `nginx-arch-request.svg` 只畫了前綴與正規表示式兩步，**尚未包含** `=`、`^~` 修飾符與 predicate location，本次沒有改圖。
 - **沒有查到的**：
   - master 是否「綁定」listen socket（只有 listen socket 的建立、cycle 繼承與 binary 升級的原文；見第 2.4 節）。
-  - `accept_mutex`、`reuseport`（原始檔沒有出現）。
+  - `accept_mutex`、`reuseport`（GitHub 原始檔沒有出現；`accept_mutex` 已在 2.6 補上官方頁面的說明，`reuseport` 仍未展開）。
   - 「non-blocking」字樣（沒有出現；第 3 節已標明是我的歸納）。
   - 各指令屬於哪個 context、location 在哪個 phase 選出、常見指令對應的 phase。
   - `least_time` 是否為商業版功能。
+  - 第 8 節中 Apache、lighttpd、uhttpd、BusyBox httpd、Boa、mini_httpd、GoAhead 的特性與嵌入式設備的實際使用比例。
 - **沒有涵蓋**：TLS／HTTPS、HTTP/2 與 HTTP/3、`stream` 與 `mail` 模組、Nginx Plus、效能調校的完整清單、日誌與監控、安全強化。
 - **版本**：文件原始檔對應 `main` 分支；你使用的 Nginx 版本可能有差異。
 
 ---
 
-## 9. 參考
+## 10. 參考
 
 **【官方】nginx.org 文件原始檔（GitHub `nginx/nginx.org`，`main` 分支）**
 
@@ -234,4 +388,12 @@ location / {
 - `xml/en/docs/http/ngx_http_upstream_module.xml`
 - `xml/en/docs/http/ngx_http_proxy_module.xml`（前約 4 萬字元逐字）
 
-對應的網站頁面（撰寫時連不上，未開啟）：`https://nginx.org/en/docs/` 下的同名頁面。
+**【官方】nginx.org 渲染後的頁面（2026-12-18 讀取，補充 2.6、5.2.1、第 8 節）**
+
+- `https://nginx.org/en/docs/ngx_core_module.html`（2.6）
+- `https://nginx.org/en/docs/http/ngx_http_core_module.html`（5.2.1，只讀 `location` 一節）
+- `https://nginx.org/en/docs/configure.html`（第 8 節）
+- `https://nginx.org/en/docs/http/ngx_http_fastcgi_module.html`（第 8 節）
+- `https://nginx.org/LICENSE`（第 8 節）
+
+上面「文件原始檔」清單對應的其他網站頁面，撰寫時連不上，未開啟。
