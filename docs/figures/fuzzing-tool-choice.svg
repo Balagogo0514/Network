@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 636" role="img" aria-labelledby="t d">
+  <title id="t">模糊測試要用哪種工具：七個問題（建議）</title>
+  <desc id="d">依序問七個問題來選模糊測試工具。一，有原始碼能重新編譯嗎；沒有的話只能走二進位，AFL++ 有二進位模式（QEMU、Unicorn、QBDI，官方），或從網路介面做黑箱測試。二，是 C 或 C++ 嗎；用 AFL++ 或 libFuzzer 搭配 ASan，但 libFuzzer 官方說明已是維護模式，原作者轉做 Centipede。三，是 Go 或 Rust 嗎；Go 從 1.18 起內建 go test -fuzz，Rust 用 cargo-fuzz，目前只支援 libFuzzer。四，是網路協定或序列埠嗎；boofuzz 內建序列埠、乙太網路層與 IP 層，AFL++ 文件也列網路服務。五，是 Python、Java、JavaScript 嗎；Atheris、Jazzer 等工具未驗證，OSS-Fuzz 官方說明支援這些語言。六，要持續執行嗎；開源且重要的專案可用 OSS-Fuzz，閉源或不符資格的可自架 ClusterFuzz 或 ClusterFuzzLite。七，不論哪一種都搭配 Sanitizer：ASan 抓越界與釋放後使用，UBSan 抓未定義行為，MSan 抓未初始化，TSan 抓資料競爭。標示官方的是官方網站讀到的內容，其餘是建議，沒有實測。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="634.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">模糊測試要用哪種工具：先問七個問題（建議）</text>
+  <rect class="box" x="16" y="44" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="70">1. 有原始碼、能重新編譯嗎？</text>
+  <text class="n m" x="28" y="90">沒有就只能走二進位</text>
+  <rect class="box" x="332" y="44" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="64">只有執行檔：AFL++ 的二進位</text>
+  <text class="n" x="344" y="81">模式（QEMU 等，官方），或</text>
+  <text class="n" x="344" y="98">從網路介面做黑箱測試</text>
+  <path class="ln" d="M166.0,108 L166.0,120" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="120" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="146">2. 是 C 或 C++ 嗎？</text>
+  <text class="n m" x="28" y="166">記憶體越界最常見的地方</text>
+  <rect class="box" x="332" y="120" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="140">AFL++ 或 libFuzzer＋ASan</text>
+  <text class="n" x="344" y="157">libFuzzer 官方已是維護模式</text>
+  <text class="n" x="344" y="174">（原作者轉做 Centipede）</text>
+  <path class="ln" d="M166.0,184 L166.0,196" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="196" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="222">3. 是 Go 或 Rust 嗎？</text>
+  <text class="n m" x="28" y="242">語言有自己的路徑</text>
+  <rect class="box" x="332" y="196" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="216">Go：內建 go test -fuzz</text>
+  <text class="n" x="344" y="233">（1.18 起，官方）</text>
+  <text class="n" x="344" y="250">Rust：cargo-fuzz（libFuzzer）</text>
+  <path class="ln" d="M166.0,260 L166.0,272" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="272" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="298">4. 是網路協定、序列埠嗎？</text>
+  <text class="n m" x="28" y="318">對外的介面</text>
+  <rect class="box" x="332" y="272" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="292">boofuzz（官方：序列埠、</text>
+  <text class="n" x="344" y="309">乙太網路層、IP 層）</text>
+  <text class="n" x="344" y="326">AFL++ 文件也列網路服務</text>
+  <path class="ln" d="M166.0,336 L166.0,348" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="348" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="374">5. 是 Python、Java、JavaScript？</text>
+  <text class="n m" x="28" y="394">其他語言</text>
+  <rect class="box" x="332" y="348" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="368">Atheris、Jazzer 等（未驗證）</text>
+  <text class="n" x="344" y="385">OSS-Fuzz 支援這些語言</text>
+  <text class="n" x="344" y="402">（官方）</text>
+  <path class="ln" d="M166.0,412 L166.0,424" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="424" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="450">6. 要持續地跑嗎？</text>
+  <text class="n m" x="28" y="470">整合進流程</text>
+  <rect class="box" x="332" y="424" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="444">開源且重要：OSS-Fuzz</text>
+  <text class="n" x="344" y="461">閉源或不符資格：自架</text>
+  <text class="n" x="344" y="478">ClusterFuzz／ClusterFuzzLite</text>
+  <path class="ln" d="M166.0,488 L166.0,500" marker-end="url(#a)"/>
+  <rect class="good" x="16" y="500" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="526">7. 不論哪一種</text>
+  <text class="n m" x="28" y="546">一定要搭配</text>
+  <rect class="box" x="332" y="500" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="520">ASan：越界、釋放後使用</text>
+  <text class="n" x="344" y="537">UBSan：未定義行為；MSan：</text>
+  <text class="n" x="344" y="554">未初始化；TSan：資料競爭</text>
+  <text class="s" x="320" y="606" text-anchor="middle">標示「官方」的是官方網站讀到的內容（2026-12-21），其餘是建議，沒有實測</text>
+</svg>
