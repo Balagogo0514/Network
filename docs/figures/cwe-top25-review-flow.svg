@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 610" role="img" aria-labelledby="t d">
+  <title id="t">CWE Top 25 的 MR 審查流程：工具先做，LLM 只審工具做不到的部分（建議）</title>
+  <desc id="d">七個步驟由上往下。第一步，MR 開啟後做路徑過濾，排除產生的程式碼、第三方套件、文件與測試資料。第二步，CI 靜態分析並對照基線，只報這次新引入的問題；以 A 組 15 項為主，官方標示這些項目的自動靜態分析效果為 High，不花 token，嚴重度高的擋合併。第三步，依變更內容挑選要查的 CWE：沒碰外部輸入就不查注入類，沒碰驗證與權限就不做 C 組，沒碰 C 或 C++ 就不查記憶體類。第四步，LLM 審查只看差異，只審 C 組 8 項與有疑問的工具結果，要附證據，不確定就不回報。第五步，去重與設門檻：依檔案、函式與 CWE 去重，低於嚴重度與信心門檻的放進參考區，不開 issue。第六步，產生一則彙總留言，只有確認、Medium 以上、合併前沒修的才開 issue。第七步，人工審查後再合併：授權與設計類保留人工，LLM 只提醒，不擋合併。除了標示官方的一項，其餘流程與門檻都是建議，沒有實測。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="608.8" rx="12"/>
+  <text class="t" x="320" y="28" text-anchor="middle">MR 審查 CWE Top 25：工具先做，LLM 只審工具做不到的</text>
+
+  <rect class="box" x="16" y="44" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="70">1. MR 開啟：路徑過濾</text>
+  <text class="n m" x="28" y="90">先縮小範圍</text>
+  <rect class="box" x="332" y="44" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="64">排除產生的程式碼、第三方</text>
+  <text class="n" x="344" y="81">套件、文件、測試資料</text>
+  <path class="ln" d="M166.0,108.0 L166.0,120.0" marker-end="url(#a)"/>
+
+  <rect class="acc" x="16" y="120" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="146">2. CI 靜態分析，對照基線</text>
+  <text class="n m" x="28" y="166">不花 token</text>
+  <rect class="box" x="332" y="120" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="140">A 組 15 項（官方：靜態分析 High）</text>
+  <text class="n" x="344" y="157">只報這次新引入的問題</text>
+  <text class="n" x="344" y="174">嚴重度高的擋合併</text>
+  <path class="ln" d="M166.0,184.0 L166.0,196.0" marker-end="url(#a)"/>
+
+  <rect class="box" x="16" y="196" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="222">3. 依變更內容挑選要查的 CWE</text>
+  <text class="n m" x="28" y="242">不是每次都查 25 項</text>
+  <rect class="box" x="332" y="196" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="216">沒碰外部輸入：不查注入類</text>
+  <text class="n" x="344" y="233">沒碰驗證與權限：不做 C 組</text>
+  <text class="n" x="344" y="250">沒碰 C 或 C++：不查記憶體類</text>
+  <path class="ln" d="M166.0,260.0 L166.0,272.0" marker-end="url(#a)"/>
+
+  <rect class="good" x="16" y="272" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="298">4. LLM 審查：只看差異</text>
+  <text class="n m" x="28" y="318">花 token，範圍最小化</text>
+  <rect class="box" x="332" y="272" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="292">只審 C 組 8 項與有疑問的</text>
+  <text class="n" x="344" y="309">工具結果；要附證據；</text>
+  <text class="n" x="344" y="326">不確定就不回報</text>
+  <path class="ln" d="M166.0,336.0 L166.0,348.0" marker-end="url(#a)"/>
+
+  <rect class="box" x="16" y="348" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="374">5. 去重、門檻、筆數上限</text>
+  <text class="n m" x="28" y="394">降噪的關鍵</text>
+  <rect class="box" x="332" y="348" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="368">依檔案、函式、CWE 去重</text>
+  <text class="n" x="344" y="385">低於嚴重度與信心門檻的</text>
+  <text class="n" x="344" y="402">放進參考區，不開 issue</text>
+  <path class="ln" d="M166.0,412.0 L166.0,424.0" marker-end="url(#a)"/>
+
+  <rect class="box" x="16" y="424" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="450">6. 一則彙總留言</text>
+  <text class="n m" x="28" y="470">不是每個發現一則</text>
+  <rect class="box" x="332" y="424" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="448">只有確認、Medium 以上、</text>
+  <text class="n" x="344" y="465">合併前沒修的才開 issue</text>
+  <path class="ln" d="M166.0,488.0 L166.0,500.0" marker-end="url(#a)"/>
+
+  <rect class="bad" x="16" y="500" width="300" height="64" rx="10"/>
+  <text class="b" x="28" y="526">7. 人工審查，再合併</text>
+  <text class="n m" x="28" y="546">審閱者最後確認</text>
+  <rect class="box" x="332" y="500" width="292" height="64" rx="10"/>
+  <text class="n" x="344" y="528">授權與設計類保留人工</text>
+  <text class="n" x="344" y="545">LLM 只提醒，不擋合併</text>
+
+  <text class="s" x="320" y="592" text-anchor="middle">除標示「官方」的一項，其餘流程與門檻都是建議，沒有實測</text>
+</svg>
