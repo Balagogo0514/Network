@@ -11,7 +11,7 @@
 | [Nginx 架構總覽](docs/Nginx-Arch.md) | master 與 worker 行程模型、事件驅動、請求處理（選 server、選 location、11 個 phase）、反向代理與負載平衡、快取、嵌入式選型比較；附 5 張圖 |
 | [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、記憶體溢位為什麼是漏洞、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 2 張圖 |
 | [CWE Top 25 的 MR 審查](docs/CWE-Top25-Review-Process.md) | 工具先做、LLM 只審工具做不到的部分的審查流程、25 項分工表、依變更內容的路由規則、LLM 審查規格與提示詞範本、降噪與降 token、合併門檻與衡量指標；附 1 張圖 |
-| [模糊測試：方法、工具與怎麼選](docs/Fuzzing-Methods-and-Tools.md) | 什麼是模糊測試（CWE 官方定義與判讀）、八種輸入產生方法、Sanitizer 的偵測範圍與成本、工具一覽（AFL++、libFuzzer 已是維護模式、Go 內建、cargo-fuzz、boofuzz、OSS-Fuzz）、依情況選工具、導入流程、網路服務與嵌入式的注意事項；附 1 張圖 |
+| [模糊測試：方法、工具與怎麼選](docs/Fuzzing-Methods-and-Tools.md) | 什麼是模糊測試（CWE 官方定義與判讀）、八種輸入產生方法、Sanitizer 的偵測範圍與成本、工具一覽（AFL++、libFuzzer 已是維護模式、Go 內建、cargo-fuzz、boofuzz、OSS-Fuzz）、Web fuzzer（網站與 API 的黑箱測試，依 OWASP 與 WSTG）、依情況選工具、導入流程、網路服務與嵌入式的注意事項；附 1 張圖 |
 
 ---
 
