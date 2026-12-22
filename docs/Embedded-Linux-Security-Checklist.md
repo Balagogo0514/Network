@@ -11,6 +11,7 @@
 - **優先順序**：指令注入 → 缺少驗證 → 預設與寫死的密碼 → 不必要的 root → 除錯介面 → 韌體更新 → 沒人維護的元件 → 自己寫的 C 解析程式（第 2 節）。
 - **編譯防護要實際檢查**：不要只看編譯選項，直接檢查出貨的執行檔（第 3 節）。
 - **出貨前**用第 4 節的清單逐項勾選。
+- **檢測工具**先從 EMBA（整包韌體）、ShellCheck（shell script）、Semgrep（原始碼）開始（第 5 節）。
 
 ---
 
@@ -213,10 +214,43 @@ cat /proc/sys/kernel/randomize_va_space
 
 ---
 
-## 5. 驗證說明與限制
+## 5. 檢測工具
+
+【未驗證】工具的功能依我的了解整理，沒有查證官方文件，也沒有實測。【套件庫】的版本與日期取自 PyPI、crates.io 與 Go proxy（2026-12-22 讀取）。
+
+| 檢查什麼 | 工具 | 說明 |
+|---|---|---|
+| 整包韌體自動掃描 | EMBA、FACT | 解開韌體，檢查元件版本、寫死的密碼、執行檔防護等；不需要原始碼 |
+| 解開韌體 | unblob、binwalk | 【套件庫】unblob 26.11.26（2026-11-27）；binwalk 3.1.0（crates.io，2024-10-31），PyPI 上的 2.1.0 是 2015 年的舊版 |
+| 指令注入、危險函式（2.1） | Semgrep、flawfinder、cppcheck | 掃 C／C++ 原始碼；Semgrep 可以自訂規則，例如找自己包裝的 `run_cmd()`。【套件庫】Semgrep 1.190.0（2026-12-17）、flawfinder 2.0.20（2026-05-17） |
+| shell script（2.1） | ShellCheck | 找出沒加引號的變數等問題 |
+| 缺少驗證（2.2） | OWASP ZAP、Burp Suite | 測網頁介面；權限問題仍要靠人判斷 |
+| 對外的埠（第 1 節） | nmap | 從外部掃描，和設備上看到的結果對照 |
+| 元件與已知漏洞（2.7） | Syft＋Grype、Trivy、cve-bin-tool | 產生 SBOM 並比對 CVE；cve-bin-tool 可直接掃執行檔。【套件庫】Syft v1.58.0、Grype v0.124.0（2026-12-16）、Trivy v0.77.0（2026-12-01）、cve-bin-tool 3.4（2024-09-17） |
+| 執行檔防護（第 3 節） | checksec | 一次列出 PIE、NX、RELRO、canary，取代手動執行 `readelf`。【套件庫】v3.1.0（2025-12-21） |
+| 系統設定 | Lynis | 在設備上執行；BusyBox 環境可能有些項目跑不了 |
+| C 解析程式（2.8） | AFL++ 搭配 ASan | 見 [模糊測試](Fuzzing-Methods-and-Tools.md) |
+
+【建議】使用順序：
+
+1. 先用 EMBA 掃一次出貨的韌體映像，看出大方向。
+2. 把 ShellCheck 與 Semgrep 放進每個 MR，**只報新增的問題**，避免產生太多 issue（見 [CWE Top 25 的 MR 審查](CWE-Top25-Review-Process.md) 第 7 節）。
+3. 每次出版本時產生 SBOM、比對 CVE，並執行 checksec。
+4. 人工審查留給工具不擅長的部分：驗證、權限、韌體更新流程。
+
+【整理】限制：
+
+- **CVE 比對的誤報會很多**：工具多半只看版本號，不知道修補是否已經移植回舊版，kernel 尤其明顯。
+- **自己編譯的元件可能掃不到**：Syft 主要讀套件資料庫，很多韌體沒有保留。Yocto 與 Buildroot 有自己的 SBOM 與 CVE 檢查功能，使用它們時優先採用。
+- **掃描沒報問題不等於安全。**
+- 掃描工具只用在自己有權管理的韌體與設備。
+
+---
+
+## 6. 驗證說明與限制
 
 - **有官方依據的**：11 個 CWE 的定義，以及標【官方】的防範建議。CWE-347 與 CWE-1104 的頁面沒有防範建議區段，所以相關項目是整理。
-- **沒有官方依據的**：優先順序、第 1 節的盤點方法、第 3 節的加固項目，以及標【整理】【建議】的項目。
+- **沒有官方依據的**：優先順序、第 1 節的盤點方法、第 3 節的加固項目、第 5 節的檢測工具，以及標【整理】【建議】的項目。
 - **指令的測試範圍**：在 x86-64 的 Linux 容器上用範例檔案試跑過。`ss` 與 `netstat` 因為容器沒有安裝，沒有試到。沒有在 ARM、MIPS 或 BusyBox 環境試過。
 - **`grep` 只能找到候選點**：包裝過的函式（例如自訂的 `run_cmd()`）要另外找。
 - **沒有涵蓋**：secure boot 的實作、TEE、無線協定、側信道、實體拆解防護，以及各國法規要求。
@@ -224,11 +258,15 @@ cat /proc/sys/kernel/randomize_va_space
 
 ---
 
-## 6. 參考
+## 7. 參考
 
 **【官方】cwe.mitre.org（2026-12-22 讀取）**
 
 - `https://cwe.mitre.org/data/definitions/78.html`，以及同一路徑下的 `306`、`1392`、`798`、`250`、`489`、`1191`、`494`、`347`、`1328`、`1104`
+
+**【套件庫】（2026-12-22 讀取）**
+
+- PyPI：`unblob`、`binwalk`、`semgrep`、`flawfinder`、`cve-bin-tool`；crates.io：`binwalk`；Go proxy：`anchore/syft`、`anchore/grype`、`aquasecurity/trivy`、`slimm609/checksec/v3`
 
 **本筆記庫**
 
