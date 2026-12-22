@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="t d">
+  <title id="t">嵌入式 Linux 先審查哪個程式：看對外與 root 兩個條件（建議）</title>
+  <desc id="d">二乘二的矩陣。橫向是程式是否以 root 執行，縱向是程式是否對外開放。對外開放又以 root 執行的最先審查，被攻破等於整台設備失守。對外開放但不是 root 的第二，要查注入與驗證，並確認權限真的受限。不對外但以 root 執行的第三，可能被用來提升權限，要查 SUID、本機介面與腳本。不對外也不是 root 的最後，依一般程式碼審查即可。這個順序是建議，不是官方標準。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="398.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">先審查哪個程式：看「對外」與「root」（建議）</text>
+  <text class="b" x="230" y="64" text-anchor="middle">以 root 執行</text>
+  <text class="b" x="498" y="64" text-anchor="middle">不是 root</text>
+  <text class="b" x="54" y="130" text-anchor="middle">對外</text>
+  <text class="b" x="54" y="150" text-anchor="middle">開放</text>
+  <text class="b" x="54" y="254" text-anchor="middle">不</text>
+  <text class="b" x="54" y="274" text-anchor="middle">對外</text>
+  <rect class="bad" x="104" y="78" width="252" height="112" rx="10"/>
+  <text class="b" x="118" y="106">第 1 順位：立刻審查</text>
+  <text class="n" x="118" y="130">被攻破等於整台設備失守</text>
+  <text class="n" x="118" y="150">查注入、驗證、越界</text>
+  <text class="n" x="118" y="170">並改成非 root 執行</text>
+  <rect class="acc" x="372" y="78" width="252" height="112" rx="10"/>
+  <text class="b" x="386" y="106">第 2 順位</text>
+  <text class="n" x="386" y="130">查注入與驗證</text>
+  <text class="n" x="386" y="150">確認權限真的受限</text>
+  <rect class="acc" x="104" y="204" width="252" height="112" rx="10"/>
+  <text class="b" x="118" y="232">第 3 順位</text>
+  <text class="n" x="118" y="256">可能被用來提升權限</text>
+  <text class="n" x="118" y="276">查 SUID、本機介面、腳本</text>
+  <rect class="box" x="372" y="204" width="252" height="112" rx="10"/>
+  <text class="b" x="386" y="232">第 4 順位</text>
+  <text class="n" x="386" y="256">依一般程式碼審查即可</text>
+  <text class="n m" x="320" y="346" text-anchor="middle">盤點方法見文件第 1 節：列出對外的埠，再對照執行身分</text>
+  <text class="s" x="320" y="376" text-anchor="middle">順序是建議，不是官方標準</text>
+</svg>
