@@ -1,8 +1,8 @@
 # Network 筆記庫
 
-網路相關的中文筆記集，沿用 AI-models 的文件結構，以繁體中文撰寫。目前有四篇，主題陸續補充。
+網路相關的中文筆記集，沿用 AI-models 的文件結構，以繁體中文撰寫。目前有五篇，主題陸續補充。
 
-> 共 4 篇筆記。
+> 共 5 篇筆記。
 
 ## 文件分類
 
@@ -12,6 +12,7 @@
 | [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、記憶體溢位為什麼是漏洞、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 2 張圖 |
 | [CWE Top 25 的 MR 審查](docs/CWE-Top25-Review-Process.md) | 工具先做、LLM 只審工具做不到的部分的審查流程、25 項分工表、依變更內容的路由規則、LLM 審查規格與提示詞範本、降噪與降 token、合併門檻與衡量指標；附 1 張圖 |
 | [模糊測試：方法、工具與怎麼選](docs/Fuzzing-Methods-and-Tools.md) | 什麼是模糊測試（CWE 官方定義與判讀）、八種輸入產生方法、Sanitizer 的偵測範圍與成本、工具一覽（AFL++、libFuzzer 已是維護模式、Go 內建、cargo-fuzz、boofuzz、OSS-Fuzz）、Web fuzzer（網站與 API 的黑箱測試，依 OWASP 與 WSTG）、依情況選工具、導入流程、網路服務與嵌入式的注意事項；附 1 張圖 |
+| [嵌入式 Linux 安全檢查](docs/Embedded-Linux-Security-Checklist.md) | 盤點對外與 root 的程式、八個優先檢查項目（指令注入、缺少驗證、預設密碼、權限、除錯介面、韌體更新、元件、C 解析程式）、檢查指令、執行檔加固的判讀、出貨前檢查清單；附 1 張圖 |
 
 ---
 
