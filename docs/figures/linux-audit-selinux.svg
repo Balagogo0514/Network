@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 470" role="img" aria-labelledby="t d">
+  <title id="t">植入程式要過哪幾關，每一關由誰擋</title>
+  <desc id="d">植入一個程式的五個步驟與對應的防護。第一步利用漏洞打進服務，SELinux 擋不住，要靠修正漏洞與縮小對外服務。第二步寫入設備，SELinux 限制寫入的目錄，唯讀系統分割區也能擋。第三步執行，SELinux 限制可執行的目錄，簽章驗證拒絕不是自己發行的檔案。第四步重開機後再次啟動，dm-verity 使被改過的系統分割區無法讀取，SELinux 限制改寫啟動設定。第五步影響其他服務，SELinux 把範圍限制在該服務內，簽章驗證則擋不住正常程式被利用。前提是政策夠嚴並處於 enforcing 模式。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="468.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">植入程式要過哪幾關，每一關由誰擋</text>
+  <text class="n b" x="129" y="60" text-anchor="middle">攻擊步驟</text>
+  <text class="n b" x="446" y="60" text-anchor="middle">誰能擋</text>
+  <rect class="box" x="16" y="74" width="226" height="56" rx="10"/>
+  <text class="b" x="30" y="107">1. 利用漏洞打進服務</text>
+  <rect class="bad" x="268" y="74" width="356" height="56" rx="10"/>
+  <text class="n" x="282" y="97">SELinux 擋不住</text>
+  <text class="n" x="282" y="117">靠修正漏洞、縮小對外服務</text>
+  <path class="ln" d="M129,130 L129,146" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="146" width="226" height="56" rx="10"/>
+  <text class="b" x="30" y="179">2. 把程式寫進設備</text>
+  <rect class="good" x="268" y="146" width="356" height="56" rx="10"/>
+  <text class="n" x="282" y="169">SELinux：該服務不能寫入這個目錄</text>
+  <text class="n" x="282" y="189">唯讀的系統分割區也能擋</text>
+  <path class="ln" d="M129,202 L129,218" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="218" width="226" height="56" rx="10"/>
+  <text class="b" x="30" y="251">3. 執行植入的程式</text>
+  <rect class="good" x="268" y="218" width="356" height="56" rx="10"/>
+  <text class="n" x="282" y="241">SELinux：該服務不能執行這個目錄</text>
+  <text class="n" x="282" y="261">簽章驗證：不是我們發行的就拒絕</text>
+  <path class="ln" d="M129,274 L129,290" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="290" width="226" height="56" rx="10"/>
+  <text class="b" x="30" y="323">4. 重開機後再次啟動</text>
+  <rect class="good" x="268" y="290" width="356" height="56" rx="10"/>
+  <text class="n" x="282" y="313">dm-verity：系統分割區被改過就無法讀取</text>
+  <text class="n" x="282" y="333">SELinux：不能改寫啟動設定</text>
+  <path class="ln" d="M129,346 L129,362" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="362" width="226" height="56" rx="10"/>
+  <text class="b" x="30" y="395">5. 影響其他服務</text>
+  <rect class="acc" x="268" y="362" width="356" height="56" rx="10"/>
+  <text class="n" x="282" y="385">SELinux：限制在該服務的範圍內</text>
+  <text class="n" x="282" y="405">簽章驗證擋不住正常程式被利用</text>
+  <text class="s" x="320" y="450" text-anchor="middle">示意：前提是 SELinux 政策夠嚴，而且處於 enforcing 模式</text>
+</svg>
