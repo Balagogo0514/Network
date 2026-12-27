@@ -33,6 +33,7 @@ import tempfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_site as bs  # noqa: E402
 
+IMG_TYPES = {"svg": "image/svg+xml", "png": "image/png"}
 MAX_BYTES = 16 * 1024 * 1024  # Artifact 單頁上限 16 MiB
 README_ROW = re.compile(r"^\|\s*\[[^\]]+\]\(docs/([A-Za-z0-9._-]+)\.md\)\s*\|\s*(.+?)\s*\|\s*$", re.M)
 
@@ -67,16 +68,21 @@ def make_page(raw: str, tmp: pathlib.Path, url_for, sections: int, title: str, d
     # 樣式內嵌
     css = (tmp / "style.css").read_text(encoding="utf-8")
     raw = raw.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}</style>")
-    # 圖內嵌成 data URI（SVG 內的深淺色樣式仍然有效）
+    # 圖（SVG、PNG）內嵌成 data URI（SVG 內的深淺色樣式仍然有效）
     figures = 0
 
     def inline_img(m):
         nonlocal figures
         data = base64.b64encode((tmp / m.group(1)).read_bytes()).decode()
         figures += 1
-        return f'src="data:image/svg+xml;base64,{data}"'
+        return f'src="data:{IMG_TYPES[m.group(2)]};base64,{data}"'
 
-    raw = re.sub(r'src="(figures/[^"]+\.svg)"', inline_img, raw)
+    raw = re.sub(r'src="(figures/[^"]+\.(svg|png))"', inline_img, raw)
+    # 直接連到圖檔的連結（例如「開啟完整流程圖」）改指向 GitHub，單頁裡沒有那個檔案
+    raw = re.sub(r'href="(figures/[^"]+)"', lambda m: f'href="{bs.GITHUB_DOCS}{m.group(1)}"', raw)
+    # 轉換時關閉了原始 HTML，只還原可展開區塊 <details><summary>，其他標籤仍當成文字
+    raw = re.sub(r"<p>&lt;details&gt;\s*&lt;summary&gt;(.*?)&lt;/summary&gt;</p>", r"<details><summary>\1</summary>", raw)
+    raw = raw.replace("<p>&lt;/details&gt;</p>", "</details>")
     # Markdown 的勾選框 - [ ] 在這裡只是文字，轉成符號比較清楚
     raw = re.sub(r"<li>\[ \] ", "<li>☐ ", raw)
     raw = re.sub(r"<li>\[[xX]\] ", "<li>☑ ", raw)
