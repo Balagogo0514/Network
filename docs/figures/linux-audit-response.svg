@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 836" role="img" aria-labelledby="t d">
+  <title id="t">Audit 從偵測到處置的流程</title>
+  <desc id="d">先做預防，再啟動 auditd、載入規則並鎖定。之後分成兩條線。第一條：設備端偵測到事件，callback 先送出告警再保存現場，由外部主機判斷是不是正常升級或設定變更；是就記錄後結案，否就進入人工確認。第二條：設備定期送出心跳，由外部主機判斷心跳或日誌是否中斷；沒有中斷就持續監控，中斷就進入人工確認。人工確認沒有被入侵，就排除原因，必要時調整規則；確定被入侵，就隔離設備並保留證據，不要刪檔或重開機，接著追查入口與影響範圍、修正漏洞並重建韌體、更換密碼與金鑰，驗證後恢復上線，並把教訓補回預防措施。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="834.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">Audit 從偵測到處置的流程</text>
+  <rect class="good" x="150" y="48" width="340" height="52" rx="10"/>
+  <text class="b" x="320" y="70" text-anchor="middle">預防</text>
+  <text class="n m" x="320" y="90" text-anchor="middle">修補漏洞、簽章驗證、SELinux 限制權限</text>
+  <path class="ln" d="M320,100 L320,122" marker-end="url(#a)"/>
+  <rect class="good" x="150" y="122" width="340" height="52" rx="10"/>
+  <text class="b" x="320" y="144" text-anchor="middle">啟動 auditd</text>
+  <text class="n m" x="320" y="164" text-anchor="middle">載入規則並鎖定</text>
+  <path class="ln" d="M230,174 L230,200" marker-end="url(#a)"/>
+  <path class="ln" d="M410,174 L410,200" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="200" width="290" height="52" rx="10"/>
+  <text class="b" x="161" y="222" text-anchor="middle">設備端偵測</text>
+  <text class="n m" x="161" y="242" text-anchor="middle">寫檔、執行、防火牆變更、SELinux 拒絕</text>
+  <rect class="box" x="334" y="200" width="290" height="52" rx="10"/>
+  <text class="b" x="479" y="231" text-anchor="middle">設備定期送出心跳</text>
+  <path class="ln" d="M161,252 L161,276" marker-end="url(#a)"/>
+  <path class="ln" d="M479,252 L479,350" marker-end="url(#a)"/>
+  <rect class="box" x="16" y="276" width="290" height="52" rx="10"/>
+  <text class="b" x="161" y="298" text-anchor="middle">callback 先送出告警</text>
+  <text class="n m" x="161" y="318" text-anchor="middle">再保存現場</text>
+  <path class="ln" d="M161,328 L161,350" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="350" width="290" height="52" rx="10"/>
+  <text class="b" x="161" y="372" text-anchor="middle">是正常升級或設定變更？</text>
+  <text class="n m" x="161" y="392" text-anchor="middle">外部主機判斷</text>
+  <rect class="acc" x="334" y="350" width="290" height="52" rx="10"/>
+  <text class="b" x="479" y="372" text-anchor="middle">心跳或日誌中斷？</text>
+  <text class="n m" x="479" y="392" text-anchor="middle">外部主機判斷</text>
+  <path class="ln" d="M91,402 L91,440" marker-end="url(#a)"/>
+  <text class="n b" x="101" y="425">是</text>
+  <path class="ln" d="M250,402 L250,440" marker-end="url(#a)"/>
+  <text class="n b" x="260" y="425">否</text>
+  <path class="ln" d="M390,402 L390,440" marker-end="url(#a)"/>
+  <text class="n b" x="400" y="425">是</text>
+  <path class="ln" d="M549,402 L549,440" marker-end="url(#a)"/>
+  <text class="n b" x="559" y="425">否</text>
+  <rect class="box" x="16" y="440" width="150" height="52" rx="10"/>
+  <text class="b" x="91" y="471" text-anchor="middle">記錄後結案</text>
+  <rect class="acc" x="200" y="440" width="240" height="52" rx="10"/>
+  <text class="b" x="320" y="462" text-anchor="middle">確定被入侵？</text>
+  <text class="n m" x="320" y="482" text-anchor="middle">人工確認</text>
+  <rect class="box" x="474" y="440" width="150" height="52" rx="10"/>
+  <text class="b" x="549" y="471" text-anchor="middle">持續監控</text>
+  <path class="ln" d="M220,492 L220,530" marker-end="url(#a)"/>
+  <text class="n b" x="230" y="515">否</text>
+  <path class="ln" d="M400,492 L400,530" marker-end="url(#a)"/>
+  <text class="n b" x="410" y="515">是</text>
+  <rect class="box" x="16" y="530" width="226" height="52" rx="10"/>
+  <text class="b" x="129" y="552" text-anchor="middle">排除原因</text>
+  <text class="n m" x="129" y="572" text-anchor="middle">必要時調整規則</text>
+  <rect class="bad" x="270" y="530" width="354" height="52" rx="10"/>
+  <text class="b" x="447" y="552" text-anchor="middle">隔離設備、保留證據</text>
+  <text class="n m" x="447" y="572" text-anchor="middle">不要刪檔或重開機</text>
+  <path class="ln" d="M447,582 L447,604" marker-end="url(#a)"/>
+  <rect class="bad" x="270" y="604" width="354" height="40" rx="10"/>
+  <text class="b" x="447" y="629" text-anchor="middle">追查入口與影響範圍</text>
+  <path class="ln" d="M447,644 L447,666" marker-end="url(#a)"/>
+  <rect class="bad" x="270" y="666" width="354" height="52" rx="10"/>
+  <text class="b" x="447" y="688" text-anchor="middle">修正漏洞、重建韌體</text>
+  <text class="n m" x="447" y="708" text-anchor="middle">更換密碼與金鑰</text>
+  <path class="ln" d="M447,718 L447,740" marker-end="url(#a)"/>
+  <rect class="good" x="270" y="740" width="354" height="52" rx="10"/>
+  <text class="b" x="447" y="762" text-anchor="middle">驗證後恢復上線</text>
+  <text class="n m" x="447" y="782" text-anchor="middle">把教訓補回預防措施</text>
+  <text class="s" x="320" y="818" text-anchor="middle">綠色：預防與恢復　藍色：判斷　橘色：入侵處置</text>
+</svg>
