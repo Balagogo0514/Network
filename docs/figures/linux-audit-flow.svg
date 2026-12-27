@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 490" role="img" aria-labelledby="t d">
+  <title id="t">Linux Audit 事件怎麼送到外部主機，以及攻擊者能在哪裡切斷</title>
+  <desc id="d">事件依序經過五站：程式執行動作、kernel 產生事件、auditd 接收並分送、callback 處理、外部主機。前四站都在本機，取得 root 的攻擊者都能干擾：在 audit 啟動前先動作、修改規則、停掉 auditd 或塞滿佇列、在檔名藏指令或停掉 callback。對策依序是儘早啟動、用 -e 2 鎖定規則、監控中斷與溢位、callback 不經過 shell 並送出心跳。第五站外部主機不受本機 root 控制，由它負責發現設備不再回報。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="488.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">Audit 事件的路徑，以及攻擊者能在哪裡切斷</text>
+  <text class="n b" x="151" y="60" text-anchor="middle">事件路徑</text>
+  <text class="n b" x="468" y="60" text-anchor="middle">有 root 的攻擊者能做什麼</text>
+  <rect class="box" x="16" y="74" width="270" height="60" rx="10"/>
+  <text class="b" x="30" y="100">1. 程式執行動作</text>
+  <text class="n m" x="30" y="120">寫檔、執行程式、改防火牆</text>
+  <rect class="bad" x="312" y="74" width="312" height="60" rx="10"/>
+  <text class="n" x="326" y="99">在 audit 啟動前就先動作</text>
+  <text class="n m" x="326" y="119">對策：儘早啟動，加 audit=1</text>
+  <path class="ln" d="M151,134 L151,150" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="150" width="270" height="60" rx="10"/>
+  <text class="b" x="30" y="176">2. kernel 產生事件</text>
+  <text class="n m" x="30" y="196">比對規則後記錄</text>
+  <rect class="bad" x="312" y="150" width="312" height="60" rx="10"/>
+  <text class="n" x="326" y="175">修改或清除規則</text>
+  <text class="n m" x="326" y="195">對策：最後加 -e 2 鎖定</text>
+  <path class="ln" d="M151,210 L151,226" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="226" width="270" height="60" rx="10"/>
+  <text class="b" x="30" y="252">3. auditd 接收並分送</text>
+  <text class="n m" x="30" y="272">寫入日誌，交給 plugin</text>
+  <rect class="bad" x="312" y="226" width="312" height="60" rx="10"/>
+  <text class="n" x="326" y="251">停掉 auditd，或用雜訊塞滿佇列</text>
+  <text class="n m" x="326" y="271">對策：監控中斷與溢位</text>
+  <path class="ln" d="M151,286 L151,302" marker-end="url(#a)"/>
+  <rect class="acc" x="16" y="302" width="270" height="60" rx="10"/>
+  <text class="b" x="30" y="328">4. callback 處理</text>
+  <text class="n m" x="30" y="348">先告警，再保存現場</text>
+  <rect class="bad" x="312" y="302" width="312" height="60" rx="10"/>
+  <text class="n" x="326" y="327">在檔名藏指令，或停掉 callback</text>
+  <text class="n m" x="326" y="347">對策：不經過 shell；送出心跳</text>
+  <path class="ln" d="M151,362 L151,378" marker-end="url(#a)"/>
+  <rect class="good" x="16" y="378" width="270" height="60" rx="10"/>
+  <text class="b" x="30" y="404">5. 外部主機</text>
+  <text class="n m" x="30" y="424">保存日誌、判斷告警</text>
+  <rect class="good" x="312" y="378" width="312" height="60" rx="10"/>
+  <text class="n" x="326" y="403">本機的 root 改不到這裡</text>
+  <text class="n m" x="326" y="423">由它負責發現設備不再回報</text>
+  <text class="s" x="320" y="470" text-anchor="middle">示意：前四站都在本機，只有第五站不受本機 root 控制</text>
+</svg>
