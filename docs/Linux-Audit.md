@@ -19,14 +19,14 @@
 
 【建議】以修改登入金鑰為例，SELinux 在 Enforcing 模式下會阻擋政策禁止的寫入。即使政策允許寫入，符合 Audit 規則的操作仍會留下紀錄，供管理者核對是否為授權變更。
 
-![Audit 偵測與防禦流程，從存取檢查、異常告警到隔離與復原驗證](figures/linux-audit-response.svg)
+![Audit 偵測與防禦流程，從存取檢查、異常告警到隔離與復原驗證](figures/linux-audit-response.png)
 
-[開啟完整流程圖（SVG）](figures/linux-audit-response.svg)
+[開啟完整流程圖（PNG）](figures/linux-audit-response.png)
 
 <details>
-<summary>展開 Mermaid 流程圖</summary>
+<summary>查看 Mermaid 原始碼</summary>
 
-```mermaid
+```text
 flowchart TD
     A["程式嘗試存取檔案"] --> B["SELinux 依政策檢查權限"]
     B -->|Enforcing 且政策拒絕| C["阻擋存取"]
