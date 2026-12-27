@@ -1,7 +1,7 @@
-# Linux Audit：監控、即時反應與常見失效原因
+# Linux Audit 與 SELinux：監控、即時反應與阻擋
 
 > 資料日期：2026-12-27  
-> 資料來源：CIS 基準（經 Tenable 網站）、auditd 的 man page 與 linux-audit 郵件論壇，取自網路搜尋的摘要，**沒有逐一開啟原文核對**。  
+> 資料來源：CIS 基準（經 Tenable 網站）、auditd 的 man page、linux-audit 郵件論壇、Red Hat 文件、kernel.org 與 AppArmor 專案，取自網路搜尋的摘要，**沒有逐一開啟原文核對**。  
 > 讀法：**【查證】** 有上述來源支持；**【整理】** 是我的歸納；**【建議】** 是我的建議；**【未驗證】** 是我憑一般理解寫的，沒有查證。  
 > ⚠️ 本文是通用筆記，範例路徑都是假設的。規則**沒有實測**，請先在測試機上驗證。
 
@@ -13,6 +13,7 @@
 - **即時反應先告警、再保存現場**，不要自動刪檔或重開機（第 4 節）。
 - **callback 本身可能成為漏洞**：它以 root 執行，處理的卻是攻擊者能控制的檔名與參數（第 4.2 節）。
 - **沒有實測過就不算有效**（第 5 節）。
+- **要阻擋，靠 SELinux／AppArmor 加簽章驗證**：前者限制權限，後者辨認檔案是不是自己發行的，兩者不能互相取代（第 6 節）。
 
 ---
 
@@ -150,23 +151,114 @@ auditctl -l
 
 ---
 
-## 6. 限制
+## 6. SELinux：從發現到阻擋
+
+Audit 只負責發現。要**阻擋**，需要 SELinux 這類強制存取控制，再搭配簽章驗證。
+
+### 6.1 它擋什麼
+
+【整理】SELinux 看的是「誰、對什麼、做什麼動作」。只要政策有限制到，以 root 執行的程式也不能做不被允許的事。但它**不檢查檔案內容，也不判斷程式是不是惡意的**。
+
+![植入程式的五個步驟與對應防護：打進服務 SELinux 擋不住；寫入與執行可由 SELinux 限制；執行時簽章驗證可拒絕外來檔案；重開機後啟動由 dm-verity 與 SELinux 限制；影響其他服務由 SELinux 縮小範圍](figures/linux-audit-selinux.svg)
+
+植入一個程式要過「寫入」和「執行」兩關，兩關都可以設政策：
+
+| 關卡 | 政策的方向 | 效果 |
+|---|---|---|
+| 寫入 | 對外服務不能寫系統與 plugin 目錄 | 檔案放不進去 |
+| 執行 | 對外服務只能執行指定的工具，資料目錄的檔案不能執行 | 放進去也跑不起來 |
+
+### 6.2 擋不住的情況
+
+- 【查證】**permissive 模式不會阻擋**：只記錄 enforcing 模式會拒絕的動作。
+- 【整理】**程式沒有受到限制**：常見的預設政策只限制特定服務，管理者的登入工作階段通常不受限制。
+- 【整理】**被利用的程式本來就有權限**：例如攻擊者利用升級程式來寫入，會被當成正常升級。
+- 【整理】**不落地的攻擊**：直接在記憶體執行，或借用系統原有的工具。
+- 【整理】**kernel 漏洞與離線修改**：從 bootloader 或直接改寫儲存裝置。
+
+### 6.3 和簽章驗證的分工
+
+| | SELinux／AppArmor | 簽章驗證 |
+|---|---|---|
+| 問的問題 | 這個程式有沒有權限做這件事？ | 這個檔案是不是我們發行的？ |
+| 檔案被掉包 | 看不出來 | **看得出來** |
+| 正常程式被利用後亂做事 | **能限制** | 擋不住 |
+
+- 【查證】**dm-verity**：對唯讀的區塊裝置做完整性檢查，讀取時才驗證；驗證不過，該次讀取就會失敗。root hash 必須來自可信任的來源，例如經過簽章。
+- 【查證】**IMA appraisal**：依政策要求檔案帶有有效且相符的簽章。
+- 【未驗證】**Secure Boot**：確保 kernel 與上述機制本身沒有被換掉。
+
+【建議】若目標是「擋住植入的程式」，**先做簽章驗證與唯讀的系統分割區，再用 SELinux 或 AppArmor 限制對外的服務**。
+
+### 6.4 SELinux 還是 AppArmor
+
+- 【查證】SELinux 以標籤為主，AppArmor 把設定檔對應到執行檔的路徑。AppArmor 專案認為，更貼切的說法是「以應用程式為中心」與「以整個系統為中心」。
+- 【整理】只想限制少數幾個對外服務時，AppArmor 通常較容易上手；要涵蓋整個系統時，SELinux 較完整，但政策的維護成本也較高。
+- 【未驗證】SELinux 需要檔案系統能儲存標籤，嵌入式系統要先確認所用的檔案系統是否支援。
+
+### 6.5 導入與確認
+
+【建議】
+
+1. 先挑**一到兩個對外服務**，不要一開始就涵蓋全系統。
+2. 用 permissive 模式收集紀錄，把正常功能都跑過一遍，包括升級、備份還原與錯誤處理。
+3. 補齊政策後改成 enforcing。**停在 permissive 等於沒有保護。**
+4. 拒絕事件要送到外部主機並告警：正常情況下不該發生的拒絕，可能就是攻擊。
+
+> 【查證】permissive 模式下，同一系列的相同拒絕只會記錄第一次，所以不能用次數判斷影響大小。
+
+看目前啟用了哪些安全模組【查證】：
+
+```bash
+cat /sys/kernel/security/lsm
+```
+
+看 SELinux 的模式，`Enforcing` 才是真的在阻擋【查證】：
+
+```bash
+getenforce
+```
+
+看今天被拒絕的動作。這些紀錄經由 Audit 產生，所以第 1 節的外送機制同樣適用：
+
+```bash
+ausearch -m AVC,USER_AVC,SELINUX_ERR -ts today
+```
+
+在**測試機**上確認：
+
+- [ ] 以受限制的服務身分，寫入不該寫的目錄，會被拒絕
+- [ ] 以同樣的身分，執行資料目錄裡的程式，會被拒絕
+- [ ] 上述拒絕都有紀錄，而且外部主機收到告警
+- [ ] 重開機後仍是 enforcing
+- [ ] 所有正常功能與韌體升級都沒有被誤擋
+
+---
+
+## 7. 限制
 
 - **沒有實測**：規則與 callback 的建議都沒有執行過。
 - **來源是搜尋摘要**，正式採用前請核對所用版本的 man page。
 - **本文沒有查到**：`-w` 語法在新版是否仍建議使用、佇列溢位時可設定的動作、特殊檔名的編碼方式。
 - **Audit 不能取代修正漏洞**。要讓植入的程式無法存活，仍要靠簽章驗證、唯讀的系統分割區，以及最小權限。
-- **沒有涵蓋**：SELinux／AppArmor 的稽核紀錄、eBPF 類監控工具、日誌分析平台。
+- **第 6 節沒有實測**，也沒有提供完整的政策範例；IMA 對執行檔的檢查設定、SELinux 對檔案系統的要求，這次沒有查到官方說明。
+- **沒有涵蓋**：eBPF 類監控工具、日誌分析平台。
 
 ---
 
-## 7. 參考
+## 8. 參考
 
 - [CIS：Ensure the audit configuration is immutable（Tenable）](https://tenable.com/audits/items/CIS_Rocky_Linux_8_v1.0.0_L2_Server.audit:0760af214b7be434fc57ae1686641c8d)
 - [auditd-plugins(5)](https://man.archlinux.org/man/auditd-plugins.5)
 - [linux-audit：q_depth 的討論](https://listman.redhat.com/archives/linux-audit/2021-December/018626.html)
 - [linux-audit：nftables 變更紀錄的修補](https://listman.redhat.com/archives/linux-audit/2020-June/016660.html)
 - [linux-audit：過濾 NETFILTER_CFG](https://listman.redhat.com/archives/linux-audit/2023-March/019933.html)
+
+- [Red Hat：Changing SELinux states and modes](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/using_selinux/changing-selinux-states-and-modes)
+- [kernel.org：dm-verity](https://docs.kernel.org/admin-guide/device-mapper/verity.html)
+- [kernel.org：fs-verity（含 IMA appraisal 的說明）](https://www.kernel.org/doc/Documentation/filesystems/fsverity.rst)
+- [kernel.org：Linux Security Module Usage](https://docs.kernel.org/7.3/admin-guide/LSM/index.html)
+- [AppArmor vs SELinux](https://apparmor.net/about/apparmor_vs_selinux/)
 
 **本筆記庫**
 
