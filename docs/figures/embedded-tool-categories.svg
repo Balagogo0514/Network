@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 544" role="img" aria-labelledby="t d">
+  <title id="t">檢測工具的六個類別：依手上有的東西選</title>
+  <desc id="d">有韌體檔，用成分分析找已知漏洞的元件與寫死的密碼，例如 EMBA、cve-bin-tool、Grype。有原始碼，用原始碼檢查找指令注入與危險寫法，例如 Semgrep、CodeQL、ShellCheck。有可執行的程式，用模糊測試找記憶體越界與當機，例如 AFL++ 搭配 ASan。有運作中的設備，用弱點掃描找對外服務的已知弱點，例如 Nmap、ZAP、Greenbone、Nuclei；用手動滲透測試找權限、邏輯與多步驟的問題，由專業人員搭配 Burp Suite 等工具；AI 自主滲透測試會自動嘗試並串連弱點，但風險較高，不放進例行檢查。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="542.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">檢測工具的六個類別</text>
+  <text class="n b" x="91" y="60" text-anchor="middle">手上有什麼</text>
+  <text class="n b" x="409" y="60" text-anchor="middle">用哪一類，擅長找什麼</text>
+  <rect class="box" x="16" y="74" width="150" height="58" rx="10"/>
+  <text class="b" x="91" y="108" text-anchor="middle">韌體檔</text>
+  <path class="ln" d="M166,103 L194,103" marker-end="url(#a)"/>
+  <rect class="acc" x="194" y="74" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="108">成分分析</text>
+  <text class="n" x="350" y="99">已知漏洞的元件、寫死的密碼</text>
+  <text class="n m" x="350" y="119">EMBA、cve-bin-tool、Grype</text>
+  <rect class="box" x="16" y="150" width="150" height="58" rx="10"/>
+  <text class="b" x="91" y="184" text-anchor="middle">原始碼</text>
+  <path class="ln" d="M166,179 L194,179" marker-end="url(#a)"/>
+  <rect class="acc" x="194" y="150" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="184">原始碼檢查</text>
+  <text class="n" x="350" y="175">指令注入、危險寫法</text>
+  <text class="n m" x="350" y="195">Semgrep、CodeQL、ShellCheck</text>
+  <rect class="box" x="16" y="226" width="150" height="58" rx="10"/>
+  <text class="b" x="91" y="260" text-anchor="middle">可執行的程式</text>
+  <path class="ln" d="M166,255 L194,255" marker-end="url(#a)"/>
+  <rect class="acc" x="194" y="226" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="260">模糊測試</text>
+  <text class="n" x="350" y="251">記憶體越界、當機</text>
+  <text class="n m" x="350" y="271">AFL++ 搭配 ASan</text>
+  <rect class="box" x="16" y="302" width="150" height="194" rx="10"/>
+  <text class="b" x="91" y="404" text-anchor="middle">運作中的設備</text>
+  <path class="ln" d="M166,331 L194,331" marker-end="url(#a)"/>
+  <rect class="acc" x="194" y="302" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="336">弱點掃描</text>
+  <text class="n" x="350" y="327">對外服務的已知弱點</text>
+  <text class="n m" x="350" y="347">Nmap、ZAP、Greenbone、Nuclei</text>
+  <path class="ln" d="M166,399 L194,399" marker-end="url(#a)"/>
+  <rect class="good" x="194" y="370" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="404">手動滲透測試</text>
+  <text class="n" x="350" y="395">權限、邏輯、多步驟的問題</text>
+  <text class="n m" x="350" y="415">專業人員、Burp Suite</text>
+  <path class="ln" d="M166,467 L194,467" marker-end="url(#a)"/>
+  <rect class="bad" x="194" y="438" width="430" height="58" rx="10"/>
+  <text class="b" x="208" y="472">AI 自主滲透測試</text>
+  <text class="n" x="350" y="463">自動嘗試並串連弱點</text>
+  <text class="n m" x="350" y="483">風險較高，不放進例行檢查</text>
+  <text class="s" x="320" y="526" text-anchor="middle">沒有一類能取代其他類；要找已植入的檔案，另外用雜湊值比對</text>
+</svg>
