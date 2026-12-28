@@ -12,7 +12,7 @@
 | [網路安全檢查](docs/Network-Security-Checklist.md) | 核心原則、各層規則、依頻率的檢查清單、CWE 與 2026 CWE Top 25、記憶體溢位為什麼是漏洞、OWASP Top 10:2025 與 CWE 對照、套用到網頁伺服器與嵌入式設備；附 2 張圖 |
 | [CWE Top 25 的 MR 審查](docs/CWE-Top25-Review-Process.md) | 工具先做、LLM 只審工具做不到的部分的審查流程、25 項分工表、依變更內容的路由規則、LLM 審查規格與提示詞範本、降噪與降 token、合併門檻與衡量指標；附 1 張圖 |
 | [模糊測試：方法、工具與怎麼選](docs/Fuzzing-Methods-and-Tools.md) | 什麼是模糊測試（CWE 官方定義與判讀）、八種輸入產生方法、Sanitizer 的偵測範圍與成本、工具一覽（AFL++、libFuzzer 已是維護模式、Go 內建、cargo-fuzz、boofuzz、OSS-Fuzz）、Web fuzzer（網站與 API 的黑箱測試，依 OWASP 與 WSTG）、依情況選工具、導入流程、網路服務與嵌入式的注意事項；附 1 張圖 |
-| [嵌入式 Linux 安全檢查](docs/Embedded-Linux-Security-Checklist.md) | 盤點對外與 root 的程式、八個優先檢查項目（指令注入、缺少驗證、預設密碼、權限、除錯介面、韌體更新、元件、C 解析程式）、檢查指令、執行檔加固的判讀、出貨前檢查清單；附 1 張圖 |
+| [嵌入式 Linux 安全檢查](docs/Embedded-Linux-Security-Checklist.md) | 盤點對外與 root 的程式、八個優先檢查項目（指令注入、缺少驗證、預設密碼、權限、除錯介面、韌體更新、元件、C 解析程式）、檢查指令、執行檔加固的判讀、出貨前檢查清單、檢測工具的分類與導入順序；附 2 張圖 |
 | [Linux Audit 與 SELinux](docs/Linux-Audit.md) | 能抓到與抓不到什麼、常見失效原因、規則範例與白名單、dispatcher 與 callback 的處理順序、五個風險及失敗處理、偵測與防禦建議流程、測試清單，以及 SELinux 能擋與不能擋什麼、和簽章驗證的分工；附 3 張圖 |
 | [ARTEX 防守筆記](docs/ARTEX-Defense.md) | AI 自動化攻擊工具的現況、攻擊技巧與常見入口、偵測徵兆、防禦清單、對外網路設備的建議、為何不要自行下載；附 1 張圖 |
 | [用 Nmap 與 ZAP 檢查自家網路設備](docs/Nmap-ZAP-Check.md) | 掃描前的準備、Nmap 的埠與弱點掃描、ZAP 測網頁管理介面、從設備內部核對、結果分級、放進發版流程；附 1 張圖 |
