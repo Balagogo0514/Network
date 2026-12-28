@@ -14,7 +14,7 @@
 | [模糊測試：方法、工具與怎麼選](docs/Fuzzing-Methods-and-Tools.md) | 什麼是模糊測試（CWE 官方定義與判讀）、八種輸入產生方法、Sanitizer 的偵測範圍與成本、工具一覽（AFL++、libFuzzer 已是維護模式、Go 內建、cargo-fuzz、boofuzz、OSS-Fuzz）、Web fuzzer（網站與 API 的黑箱測試，依 OWASP 與 WSTG）、依情況選工具、導入流程、網路服務與嵌入式的注意事項；附 1 張圖 |
 | [嵌入式 Linux 安全檢查](docs/Embedded-Linux-Security-Checklist.md) | 盤點對外與 root 的程式、八個優先檢查項目（指令注入、缺少驗證、預設密碼、權限、除錯介面、韌體更新、元件、C 解析程式）、檢查指令、執行檔加固的判讀、出貨前檢查清單；附 1 張圖 |
 | [Linux Audit 與 SELinux](docs/Linux-Audit.md) | 能抓到與抓不到什麼、常見失效原因、規則範例、dispatcher 與 callback 的處理順序及五個風險、偵測與防禦建議流程、測試清單，以及 SELinux 能擋與不能擋什麼、和簽章驗證的分工；附 3 張圖 |
-| [ARTEX 防守筆記](docs/ARTEX-Defense.md) | AI 自動化攻擊工具的現況、常見入口、偵測徵兆、防禦清單、對外網路設備的建議、為何不要自行下載；附 1 張圖 |
+| [ARTEX 防守筆記](docs/ARTEX-Defense.md) | AI 自動化攻擊工具的現況、攻擊技巧與常見入口、偵測徵兆、防禦清單、對外網路設備的建議、為何不要自行下載；附 1 張圖 |
 
 ---
 
