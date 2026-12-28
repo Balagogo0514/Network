@@ -1,7 +1,7 @@
 # Linux Audit 與 SELinux：監控、即時反應與阻擋
 
 > 資料日期：2026-12-27  
-> 資料來源：CIS 基準（經 Tenable 網站）、auditd 的 man page、linux-audit 郵件論壇、Red Hat 文件、kernel.org 與 AppArmor 專案，取自網路搜尋的摘要，**沒有逐一開啟原文核對**；第 3.1 節讀過 auditctl 3.1.2 的手冊。  
+> 資料來源：CIS 基準（經 Tenable 網站）、auditd 的 man page、linux-audit 郵件論壇、Red Hat 文件、kernel.org 與 AppArmor 專案，取自網路搜尋的摘要，**沒有逐一開啟原文核對**；第 3.1 與 4.3 節讀過 auditctl 與 auditd.conf 3.1.2 版的手冊。  
 > 讀法：**【查證】** 有上述來源支持；**【整理】** 是我的歸納；**【建議】** 是我的建議；**【實測】** 是實際執行的結果；**【未驗證】** 是我憑一般理解寫的，沒有查證。  
 > ⚠️ 本文是通用筆記，範例路徑都是假設的。除了第 3.1 節，規則**沒有實測**，請先在測試機上驗證。
 
@@ -13,6 +13,7 @@
 - **白名單優先用「照樣記錄，只是不告警」**：從規則排除就查不到，而且白名單程式被掉包也不會有紀錄（第 3.1 節）。
 - **即時反應先告警、再保存現場**，不要自動刪檔或重開機（第 4 節）。
 - **callback 本身可能成為漏洞**：它以 root 執行，處理的卻是攻擊者能控制的檔名與參數（第 4.2 節）。
+- **失敗時要偏向告警**：白名單讀不到就當成不符合，log 失敗仍要執行 callback（第 4.3 節）。
 - **沒有實測過就不算有效**（第 5 節）。
 - **要阻擋，靠 SELinux／AppArmor 加簽章驗證**：前者限制權限，後者辨認檔案是不是自己發行的，兩者不能互相取代（第 6 節）。
 
@@ -227,6 +228,34 @@ auditd 可以把事件即時交給 plugin，由 plugin 觸發 callback。
 
 指令注入的原理與防範，見 [嵌入式 Linux 安全檢查](Embedded-Linux-Security-Checklist.md) 第 2.1 節。
 
+### 4.3 失敗時的處理
+
+【建議】dispatcher 自己也會出錯。原則是**任何一步失敗，都要偏向告警，不能變成安靜地放行**：
+
+| 失敗情況 | 應該怎麼做 | 不能怎麼做 |
+|---|---|---|
+| 白名單讀不到、是空的或格式錯誤 | 當成「不符合」，照常記錄並執行 callback，另外告警 | 當成全部放行 |
+| 白名單只有一行格式錯誤 | 忽略那一行並告警，其他項目照常使用 | 把錯誤的內容解讀成範圍更大的規則 |
+| 事件欄位缺漏或無法解析 | 當成「不符合」 | 略過這個事件 |
+| log 寫入失敗，例如磁碟寫滿 | **仍要執行 callback**，並告警「log 失敗」 | 因為沒寫成功就停在這一步 |
+| 外送失敗 | 暫存在本機並重試，設定容量上限；callback 照常執行 | 一直等待連線，卡住後面的事件 |
+| callback 逾時或當掉 | 設定逾時，結束後改送最基本的告警 | 無限等待 |
+| dispatcher 當掉 | 自動重新啟動；心跳要由 dispatcher 送出，外部主機才能發現 | 只檢查 auditd 是否還在執行 |
+
+【查證】auditd 本身的行為由 `auditd.conf` 設定（3.1.2 版手冊）：
+
+| 設定 | 控制什麼 | 注意 |
+|---|---|---|
+| `overflow_action` | 送給 plugin 的佇列溢位時 | 正要分送的事件會遺失 |
+| `disk_full_action`、`disk_error_action` | 日誌磁碟寫滿或寫入錯誤時 | 設為 `suspend` 會停止寫入磁碟，但 auditd 仍在執行 |
+| `max_restarts` | plugin 當掉時嘗試重新啟動的次數 | 預設 10 次 |
+
+【推論】選擇動作時要考慮攻擊者會故意觸發它：
+
+- `overflow_action = suspend` 會**停止把事件送給 plugin**，攻擊者只要大量製造事件，就能讓告警安靜下來。
+- `halt` 會關機、`single` 會進入單人模式。對外設備若這樣設定，攻擊者可以藉此癱瘓服務。
+- 對外設備較適合用 `syslog` 留下警告，並由外部主機告警。**但 `syslog` 只有警告，溢位的事件仍會遺失**，所以還是要限流並加快處理。
+
 ---
 
 ## 5. 確認真的有效
@@ -251,6 +280,9 @@ auditctl -l
 - [ ] 檔名含空白、`;`、`$( )`、換行時，callback 沒有執行到其中的內容
 - [ ] 短時間觸發大量事件，設備功能正常，而且看得出有沒有掉事件
 - [ ] 停掉 auditd，外部主機會告警
+- [ ] 只停掉 dispatcher 或 plugin，外部主機也會告警
+- [ ] 刪除、清空或寫壞白名單後，事件仍會記錄並觸發 callback
+- [ ] 日誌磁碟寫滿、外部主機連不到時，callback 仍會執行
 - [ ] 正常的升級與設定變更不會誤觸發，或能清楚分辨
 - [ ] 符合白名單的操作不會觸發 callback，但外部主機收得到放行紀錄
 - [ ] 用**白名單以外的程式**寫入同一目錄，仍會告警
@@ -348,7 +380,8 @@ ausearch -m AVC,USER_AVC,SELINUX_ERR -ts today
 - **大多沒有實測**：只有第 3.1 節的規則白名單在 x86-64 上測過，嵌入式平台與較舊的 kernel 可能不同；其他規則、告警白名單與 callback 的建議都沒有執行過。
 - **來源是搜尋摘要**，正式採用前請核對所用版本的 man page。
 - **`-w` 是為了向下相容而保留的寫法**，手冊指出以 syscall 形式撰寫的規則表達能力較強；本文為了易讀仍使用 `-w`。
-- **本文沒有查到**：佇列溢位時可設定的動作、特殊檔名的編碼方式。
+- **本文沒有查到**：特殊檔名的編碼方式。
+- **`auditd.conf` 的設定以 3.1.2 版手冊為準**，較舊的版本由獨立的 audispd 設定，名稱與預設值可能不同。
 - **Audit 不能取代修正漏洞**。要讓植入的程式無法存活，仍要靠簽章驗證、唯讀的系統分割區，以及最小權限。
 - **第 6 節沒有實測**，也沒有提供完整的政策範例；IMA 對執行檔的檢查設定、SELinux 對檔案系統的要求，這次沒有查到官方說明。
 - **沒有涵蓋**：eBPF 類監控工具、日誌分析平台。
@@ -359,6 +392,7 @@ ausearch -m AVC,USER_AVC,SELINUX_ERR -ts today
 
 - [CIS：Ensure the audit configuration is immutable（Tenable）](https://tenable.com/audits/items/CIS_Rocky_Linux_8_v1.0.0_L2_Server.audit:0760af214b7be434fc57ae1686641c8d)
 - [auditctl(8)](https://man7.org/linux/man-pages/man8/auditctl.8.html)
+- [auditd.conf(5)](https://man7.org/linux/man-pages/man5/auditd.conf.5.html)
 - [auditd-plugins(5)](https://man.archlinux.org/man/auditd-plugins.5)
 - [linux-audit：q_depth 的討論](https://listman.redhat.com/archives/linux-audit/2021-December/018626.html)
 - [linux-audit：nftables 變更紀錄的修補](https://listman.redhat.com/archives/linux-audit/2020-June/016660.html)
