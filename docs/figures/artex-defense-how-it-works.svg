@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 432" role="img" aria-labelledby="t d">
+  <title id="t">ARTEX 怎麼運作，防守方能做什麼</title>
+  <desc id="d">外接的 AI 模型決定打哪裡、下一步做什麼，防守方幾乎管不到，因為攻擊者可以自己架設模型。ARTEX 安排任務、執行指令，防守方只能比對特徵，而特徵可以更改。工具與 shell 產生並送出真實的封包，這是防守方最能著力的一層：減少暴露、修補、限速、日誌。目標設備處理請求並回應，防守方可以把同一來源的請求串起來看，偵測異常行為。目標的回應傳回 AI，再決定下一步。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="430.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">ARTEX 怎麼運作，防守方能做什麼</text>
+  <text class="n b" x="165" y="62" text-anchor="middle">運作方式</text>
+  <text class="n b" x="477" y="62" text-anchor="middle">防守方能做什麼</text>
+  <rect class="box" x="40" y="76" width="250" height="60" rx="10"/>
+  <text class="b" x="54" y="102">AI 模型（外接）</text>
+  <text class="n m" x="54" y="122">決定打哪裡、下一步做什麼</text>
+  <rect class="box" x="330" y="76" width="294" height="60" rx="10"/>
+  <text class="b" x="344" y="102">幾乎管不到</text>
+  <text class="n m" x="344" y="122">攻擊者可以自己架設模型</text>
+  <path class="ln" d="M165,136 L165,156" marker-end="url(#a)"/>
+  <rect class="box" x="40" y="156" width="250" height="60" rx="10"/>
+  <text class="b" x="54" y="182">ARTEX</text>
+  <text class="n m" x="54" y="202">安排任務、執行指令</text>
+  <rect class="box" x="330" y="156" width="294" height="60" rx="10"/>
+  <text class="b" x="344" y="182">只能比對特徵</text>
+  <text class="n m" x="344" y="202">特徵可以更改</text>
+  <path class="ln" d="M165,216 L165,236" marker-end="url(#a)"/>
+  <rect class="bad" x="40" y="236" width="250" height="60" rx="10"/>
+  <text class="b" x="54" y="262">工具與 shell</text>
+  <text class="n m" x="54" y="282">產生並送出真實的封包</text>
+  <rect class="good" x="330" y="236" width="294" height="60" rx="10"/>
+  <text class="b" x="344" y="262">最能著力的一層</text>
+  <text class="n m" x="344" y="282">減少暴露、修補、限速、日誌</text>
+  <path class="ln" d="M165,296 L165,316" marker-end="url(#a)"/>
+  <rect class="acc" x="40" y="316" width="250" height="60" rx="10"/>
+  <text class="b" x="54" y="342">目標設備</text>
+  <text class="n m" x="54" y="362">處理請求並回應</text>
+  <rect class="good" x="330" y="316" width="294" height="60" rx="10"/>
+  <text class="b" x="344" y="342">偵測異常行為</text>
+  <text class="n m" x="344" y="362">把同一來源的請求串起來看</text>
+  <path class="ln" d="M40,346 L20,346 L20,106 L40,106" marker-end="url(#a)"/>
+  <text class="s" x="320" y="408" text-anchor="middle">左側箭頭：目標的回應傳回 AI，再決定下一步</text>
+</svg>
