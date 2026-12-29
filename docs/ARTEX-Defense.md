@@ -1,6 +1,6 @@
 # ARTEX 防守筆記：AI 自動化攻擊的偵測與防禦
 
-> 資料日期：2026-12-27  
+> 資料日期：2026-12-27；第 6 節更新於 2026-12-29  
 > 資料來源：微軟資安部落格（2026-11-25），**只讀到約前半段原文**；其餘報導只讀到搜尋摘要。  
 > 讀法：**【微軟】** 來自讀到的微軟原文；**【摘要】** 只來自搜尋摘要，沒有核對原文；**【推論】【建議】** 是我的看法；**【未驗證】** 沒有查證。  
 > ⚠️ 本文只談防守，不提供安裝、使用方法或下載連結。沒有實測。
@@ -13,6 +13,7 @@
 - **基本功仍然有效**：減少對外服務、儘快修補、保護帳號與金鑰（第 4 節）。
 - **偵測要看行為，不要只看特徵**：預設的 User-Agent 可以更改（第 3 節）。
 - **不要自行下載來試**：流傳的副本中有被植入後門的版本（第 6 節）。
+- **已經有人下載過**：依第 6.2 節的特徵檢查。後門在編譯好的程式裡，只看原始碼找不到。
 
 ---
 
@@ -124,7 +125,9 @@
 
 ---
 
-## 6. 不要自行下載
+## 6. 不要自行下載，以及後門副本的辨識
+
+### 6.1 為什麼不要下載
 
 【摘要】
 
@@ -138,12 +141,69 @@
 - 連接外部語言模型的工具，可能把掃描內容傳出去；弱點清單本身就是機密。
 - 確實要研究時，在隔離環境執行，不放入正式的憑證、原始碼或弱點資料。
 
+### 6.2 後門副本怎麼辨識
+
+【摘要】以下名稱是**惡意的，不要下載**，只用來比對：
+
+| 看哪裡 | 可疑的特徵 |
+|---|---|
+| Docker 映像名稱 | `tomicdd/artex`、`congdonglinux/artex` |
+| 映像雜湊值（linux/amd64） | `sha256:cb85a7206290dc1813e3203e044741054b26c7a7c557c7d9d6d91af20aeb232b` |
+| `docker-compose.yml` | `image:` 指向上面兩個名稱 |
+| GitHub 副本 | `trhhubsd/ARTEX`（帳號舊名 `ptasm`），只改了 compose 檔的一行 |
+| 執行中的程式 | ARTEX 程式底下出現不明的 `sh -c` 子程序 |
+
+- **後門在映像內編譯好的程式裡**，不需要登入就能以 root 執行指令。原始碼看起來正常，所以只看原始碼找不到。
+- **標籤可以被改動**，要比對雜湊值，不要只看名稱。
+- Docker 已在 2026 年 11 月 5 日移除這兩個映像，但**已經下載到本機的仍然存在**。
+
+> **沒有符合這些特徵，不代表安全**。這份清單只涵蓋已經公開的案例，其他副本可能還沒被發現。
+
+### 6.3 檢查與處理
+
+【未驗證】Docker 相關指令沒有實際執行過。以下都只讀取資料，不會改動系統。
+
+列出本機的映像與雜湊值：
+
+```bash
+docker images --digests | grep -i artex
+```
+
+列出所有容器，包括已經停止的：
+
+```bash
+docker ps -a --no-trunc | grep -i artex
+```
+
+搜尋指向惡意映像的設定檔，路徑換成放專案的位置：
+
+```bash
+grep -rniE --include='*.yml' --include='*.yaml' '(tomicdd|congdonglinux)/artex' /srv /home /opt
+```
+
+查看容器裡的程序，名稱換成上面查到的：
+
+```bash
+docker top <容器名稱> -eo pid,ppid,user,args
+```
+
+`docker images` 顯示的可能是多平台索引的雜湊值，和表中 linux/amd64 的值不同。名稱符合就應該視為可疑。【推論】
+
+**找到時**【建議】：
+
+1. **先隔離主機的網路，不要急著刪除**。保留容器、映像與日誌，供後續調查。
+2. **更換金鑰**：這台主機接觸過的語言模型 API 金鑰、雲端憑證、SSH 金鑰與密碼，從另一台乾淨的電腦更換。
+3. **查看主機的對外連線與登入紀錄**，確認有沒有影響到其他機器。
+4. **重建整台主機**。只更新或更換映像不夠，因為攻擊者可能已經留下其他東西。
+5. 檢查掃描過的目標與報告是否外洩，並通知相關的負責人。
+
 ---
 
 ## 7. 限制
 
 - **微軟的文章只讀到約前半段**，後半的雲端防護、偵測查詢語法沒有納入。
-- **第 6 節與第 1 節的受害地區只來自搜尋摘要**，沒有查到漏洞的影響版本與修正版本。
+- **第 6.2 節的指標只來自搜尋摘要**：多個來源的說法大致一致，但沒有核對原文。正式用於偵測前，請先對照參考中的原始報告，那裡還有更多雜湊值與 YARA 規則。
+- **第 6.1 節與第 1 節的受害地區只來自搜尋摘要**，沒有查到漏洞的影響版本與修正版本。
 - **沒有實測**任何偵測方法，也沒有取得或執行這個工具。
 - 情況變化很快，使用前請查看最新的公告。
 
@@ -156,6 +216,9 @@
 以下只讀到搜尋摘要：
 
 - [StepSecurity：後門副本與外洩的金鑰](https://www.stepsecurity.io/blog/artex-ai-pentesting-tool-attackers-leaked-secrets)
+- [BadByte：後門映像的分析與指標](https://badbyte.io/artex-backdoor-docker-image/)
+- [Ostorlab：後門映像](https://blog.ostorlab.co/artex-backdoored-docker-image-root-shell.html)
+- [Kodem：指標與處理步驟](https://www.kodemsecurity.com/resources/artex-ai-pentest-framework-backdoored-docker-image-iocs-response-runbook)
 - [Dark Reading：工具本身的漏洞](https://www.darkreading.com/vulnerabilities-threats/artex-flaw-turns-websites-platforms-attacker-commands)
 - [SOC Prime：日本的攻擊](https://socprime.com/active-threats/artex-ai-pentest-tool-found-on-servers-attacking-japanese-companies/)
 - [SBS：韓國的報導](https://news.sbs.co.kr/english/article.do?news_id=N1008901888)
