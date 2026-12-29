@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 416" role="img" aria-labelledby="t d">
+  <title id="t">發版安全檢查的四個時間點</title>
+  <desc id="d">第一，每個 MR：CWE Top 25 審查，密碼與金鑰掃描。第二，每次建置：SBOM 與元件漏洞、編譯防護，產生並保存檔案雜湊清單。第三，發版前，用實際出貨的韌體測對外的埠、登入與權限、韌體簽章，未通過就擋下，或走例外核准。第四，出貨後：重掃元件漏洞、比對完整性，處理弱點通報與修補。出貨後發現的問題，回到第一步修正。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="414.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">發版安全檢查的四個時間點</text>
+  <rect class="acc" x="40" y="52" width="210" height="60" rx="10"/>
+  <text class="b" x="54" y="78">1. 每個 MR</text>
+  <text class="n m" x="54" y="98">檢查程式碼</text>
+  <rect class="box" x="274" y="52" width="350" height="60" rx="10"/>
+  <text class="n" x="288" y="78">CWE Top 25 審查</text>
+  <text class="n" x="288" y="98">密碼與金鑰掃描</text>
+  <path class="ln" d="M145,112 L145,132" marker-end="url(#a)"/>
+  <rect class="acc" x="40" y="132" width="210" height="60" rx="10"/>
+  <text class="b" x="54" y="158">2. 每次建置</text>
+  <text class="n m" x="54" y="178">檢查元件與執行檔</text>
+  <rect class="box" x="274" y="132" width="350" height="60" rx="10"/>
+  <text class="n" x="288" y="158">SBOM 與元件漏洞、編譯防護</text>
+  <text class="n" x="288" y="178">產生並保存檔案雜湊清單</text>
+  <path class="ln" d="M145,192 L145,212" marker-end="url(#a)"/>
+  <rect class="bad" x="40" y="212" width="210" height="60" rx="10"/>
+  <text class="b" x="54" y="238">3. 發版前</text>
+  <text class="n m" x="54" y="258">用實際出貨的韌體</text>
+  <rect class="box" x="274" y="212" width="350" height="60" rx="10"/>
+  <text class="n" x="288" y="238">對外的埠、登入與權限、韌體簽章</text>
+  <text class="n" x="288" y="258">未通過就擋下，或走例外核准</text>
+  <path class="ln" d="M145,272 L145,292" marker-end="url(#a)"/>
+  <rect class="good" x="40" y="292" width="210" height="60" rx="10"/>
+  <text class="b" x="54" y="318">4. 出貨後</text>
+  <text class="n m" x="54" y="338">持續追蹤</text>
+  <rect class="box" x="274" y="292" width="350" height="60" rx="10"/>
+  <text class="n" x="288" y="318">重掃元件漏洞、比對完整性</text>
+  <text class="n" x="288" y="338">處理弱點通報與修補</text>
+  <path class="ln" d="M40,322 L20,322 L20,82 L40,82" marker-end="url(#a)"/>
+  <text class="s" x="320" y="386" text-anchor="middle">左側箭頭：出貨後發現的問題，回到 MR 修正</text>
+</svg>
