@@ -194,6 +194,8 @@
 | LLM 審查（含 B、C 組） | **只提醒，不擋合併**：它的結論沒有靜態分析穩定，不適合當硬性關卡 |
 | 授權、驗證、設計類（C 組） | **保留人工審查**：這類弱點本來就難以完全自動化 |
 
+合併之後的建置、發版與出貨後檢查，見 [發版安全檢查流程](Release-Security-Process.md)。
+
 ---
 
 ## 10. 衡量與調整
@@ -222,5 +224,15 @@
 
 ## 12. 參考
 
-- [網路安全檢查](Network-Security-Checklist.md)：第 4.3 節（2026 CWE Top 25）、第 4.6 節（檢查回傳值）、第 4.7 節（哪些 CWE 可以寫成自動化檢查）、第 5 節（OWASP Top 10:2025）。
 - **【官方】cwe.mitre.org（2026-12-20 讀取）**：`https://cwe.mitre.org/top25/archive/2026/2026_cwe_top25.html`，以及 25 個 CWE 頁面 `https://cwe.mitre.org/data/definitions/<編號>.html` 的 Detection Methods。
+
+**本筆記庫**
+
+- [Nginx 架構總覽](Nginx-Arch.md)：反向代理與網頁伺服器的運作原理
+- [網路安全檢查](Network-Security-Checklist.md)：第 4.3 節（2026 CWE Top 25）、第 4.6 節（檢查回傳值）、第 4.7 節（哪些 CWE 可以寫成自動化檢查）、第 5 節（OWASP Top 10:2025）。
+- [模糊測試](Fuzzing-Methods-and-Tools.md)：找記憶體越界與異常輸入的問題
+- [嵌入式 Linux 安全檢查](Embedded-Linux-Security-Checklist.md)：檢查項目、出貨清單與檢測工具
+- [Linux Audit 與 SELinux](Linux-Audit.md)：設備上的監控、反應與阻擋
+- [ARTEX 防守筆記](ARTEX-Defense.md)：AI 自動化攻擊的偵測與防禦
+- [用 Nmap 與 ZAP 檢查自家網路設備](Nmap-ZAP-Check.md)：從外部掃描與測試網頁介面
+- [發版安全檢查流程](Release-Security-Process.md)：何時檢查、發版門檻與紀錄

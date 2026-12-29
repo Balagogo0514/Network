@@ -225,7 +225,11 @@ docker top <容器名稱> -eo pid,ppid,user,args
 
 **本筆記庫**
 
-- [Linux Audit 與 SELinux](Linux-Audit.md)
-- [嵌入式 Linux 安全檢查](Embedded-Linux-Security-Checklist.md)
-- [模糊測試](Fuzzing-Methods-and-Tools.md)
-- [網路安全檢查](Network-Security-Checklist.md)
+- [Nginx 架構總覽](Nginx-Arch.md)：反向代理與網頁伺服器的運作原理
+- [網路安全檢查](Network-Security-Checklist.md)：核心原則、CWE Top 25 與 OWASP Top 10
+- [CWE Top 25 的 MR 審查](CWE-Top25-Review-Process.md)：合併程式碼之前的審查流程
+- [模糊測試](Fuzzing-Methods-and-Tools.md)：找記憶體越界與異常輸入的問題
+- [嵌入式 Linux 安全檢查](Embedded-Linux-Security-Checklist.md)：檢查項目、出貨清單與檢測工具
+- [Linux Audit 與 SELinux](Linux-Audit.md)：設備上的監控、反應與阻擋
+- [用 Nmap 與 ZAP 檢查自家網路設備](Nmap-ZAP-Check.md)：從外部掃描與測試網頁介面
+- [發版安全檢查流程](Release-Security-Process.md)：何時檢查、發版門檻與紀錄
