@@ -8,6 +8,7 @@
 ## 先看結論
 
 - **DPDK 讓應用程式繞過 Linux kernel，直接從網卡收送封包**。做法是輪詢、預先配置記憶體、批次處理（第 1、2 節）。
+- **封包緩衝區在初始化時就配好**：收送時沒有時間配置，網卡的 DMA 也需要位址固定的記憶體（第 2.2 節）。
 - **全程傳遞的是指標**：網卡用 DMA 把封包寫進 mbuf，CPU 不需要複製內容（第 3 節）。
 - **送不出去的封包要自己釋放**。漏掉的話，緩衝區用完後會完全收不到封包（第 3.2 節，有實測）。
 - **每個核心用自己的佇列與資料**，是效能的關鍵。有狀態的功能要注意**來回兩個方向可能分到不同核心**（第 4 節，有實測）。
@@ -22,7 +23,7 @@
 | 一般 kernel 網路的成本 | DPDK 的做法 |
 |---|---|
 | 中斷與 context switch | 輪詢 descriptor，不使用中斷（連線狀態變化除外）【官方】 |
-| 每個封包配置記憶體 | 啟動時預先配置好緩衝區的池 |
+| 每個封包配置記憶體 | 初始化時預先配置好緩衝區的池（第 2.2 節） |
 | kernel 與應用程式之間複製 | 網卡用 DMA 直接寫入應用程式的記憶體 |
 | 逐一處理 | 一次處理一批，分攤每個封包的成本【官方】 |
 | 多核心競爭同一把鎖 | 每個核心使用自己的佇列【官方】 |
@@ -33,6 +34,8 @@ kernel 也有批次輪詢（NAPI）等最佳化，實際差距取決於封包大
 ---
 
 ## 2. 主要元件
+
+### 2.1 元件一覽
 
 | 元件 | 作用 |
 |---|---|
@@ -47,6 +50,60 @@ kernel 也有批次輪詢（NAPI）等最佳化，實際差距取決於封包大
 
 - **ring 的預設模式不能被搶佔**。同一個核心上若有多個執行緒同時存取同一個 ring，不能使用 `SCHED_FIFO` 或 `SCHED_RR`。mempool 預設以 ring 實作，所以也受影響。
 - mempool 的每核心快取會**保留一些閒置的緩衝區**，計算池的大小時要算進去。
+
+### 2.2 為什麼要預先配置記憶體
+
+常說的「預先配置」其實有三層，時間點不同：
+
+| 層 | 是什麼 | 何時配置 |
+|---|---|---|
+| **hugepage** | 向 kernel 保留的大分頁 | 開機時，或啟動程式之前 |
+| **DPDK heap** | `rte_malloc()` 使用的空間，來自 hugepage | 【官方】預設**用到才取得**，也可以指定在啟動時配好 |
+| **mempool** | 一整池固定大小的 mbuf | 程式在初始化階段建立，收送時重複使用 |
+
+**原因**
+
+1. **收送時沒有時間配置**【整理】。每個封包只有約 67 ns，而一般的配置偶爾要上鎖、向 kernel 要記憶體或觸發 page fault，花的時間不固定。從 mempool 取得 mbuf，多數時候只是從自己核心的快取拿出一個指標。【官方】也說明 `rte_malloc()` 這類配置通常不該放在資料平面。
+2. **DMA 需要固定的位址**【整理】。網卡直接寫入記憶體，所以這塊記憶體不能被換出或搬移，使用 IOMMU 時還要事先登記。而且封包到達**之前**，RX ring 就必須填好空的 mbuf。
+3. **hugepage 越晚越難取得**【官方】。記憶體會逐漸碎片化，需要大量連續記憶體時，建議在開機時保留。部分 kernel 版本只能在開機時保留 1 GB 分頁。
+4. **減少 TLB miss**【官方】。例如 256 MB 的緩衝區，4 KB 分頁需要 65,536 個，2 MB 分頁只要 128 個。
+5. **用量可以預期**【整理】。池的大小固定，流量過大時只會丟封包，不會吃光整台設備的記憶體。
+
+**兩種記憶體模式**【官方】
+
+| 模式 | 行為 |
+|---|---|
+| 動態模式（預設） | 執行中可以增加或歸還 hugepage。以 `-m` 或 `--socket-mem` 預先配置的部分不會歸還；`--socket-limit` 可以設定上限 |
+| legacy 模式（`--legacy-mem`） | 啟動時全部配好，之後不能增減。沒有指定大小時，會**用掉所有可用的 hugepage** |
+
+**mbuf 要配多少**【整理】
+
+```text
+mbuf 數量 ≥ 所有 RX 佇列的 descriptor
+         + 所有 TX 佇列的 descriptor
+         + 核心數 × 每核心快取 × 1.5
+         + 核心數 × 一次處理的數量
+         + 停留在 ring、重組佇列等處的封包
+```
+
+快取乘以 1.5，是因為超過設定值的 1.5 倍才會歸還到共用的池。【實測】設定為 217 時，單一核心最多暫存 325 個。
+
+例：2 個埠、每埠 4 個佇列、RX 與 TX 各 1,024 個 descriptor、4 個核心、快取 217、一次處理 32 個：
+
+```text
+2 × 4 × 2,048 + 4 × 217 × 1.5 + 4 × 32 = 17,814
+```
+
+- 【官方】數量取 **2 的次方減 1** 最節省記憶體，所以往上取 32,767。
+- 【官方】數量最好能被快取大小**整除**，否則有些 mbuf 永遠用不到。32,767 ÷ 217 = 151，剛好整除；常見的 256 則不行。
+- 【實測】預設設定下，每個 mbuf 連同物件標頭佔 **2,368 byte**，所以 32,767 個約需 78 MB。
+
+| | 後果 |
+|---|---|
+| 配太少 | `rx_nombuf` 增加，開始丟封包 |
+| 配太多 | 浪費記憶體，也可能降低 CPU 快取的命中率；小型設備要特別計算 |
+
+預先保留的 hugepage **沒有流量時也一直被佔用**，`free` 看到可用記憶體變少是正常的，不是洩漏。
 
 ---
 
@@ -240,6 +297,7 @@ static int parse_ipv4(struct rte_mbuf *m)
 
 - **沒有使用真實網卡**，DMA、RSS 硬體、VFIO 與 NUMA 的行為都沒有實測。
 - **實測使用虛擬網卡**（`net_null` 與 `net_ring`），以 `--no-huge` 執行，只驗證程式邏輯。表中的數字**不是效能**。
+- **沒有測量記憶體配置的延遲**，也沒有使用 hugepage；第 2.2 節的 TLB 與碎片化說明來自文件。
 - RSS 是用 `rte_softrss()` 在軟體計算，只測了一組連線的樣本。
 - 第 3.2 與第 7 節的程式碼是測試程式的節錄，不是完整的程式。
 - 沒有涵蓋：rte_flow、硬體卸載、加密、SR-IOV、eventdev。
@@ -255,6 +313,7 @@ static int parse_ipv4(struct rte_mbuf *m)
 - [Mempool Library](https://doc.dpdk.org/guides-23.11/prog_guide/mempool_lib.html)
 - [Ring Library](https://doc.dpdk.org/guides-23.11/prog_guide/ring_lib.html)
 - [Environment Abstraction Layer](https://doc.dpdk.org/guides-23.11/prog_guide/env_abstraction_layer.html)
+- [System Requirements（hugepage 設定）](https://doc.dpdk.org/guides-23.11/linux_gsg/sys_reqs.html)
 - [Linux Drivers](https://doc.dpdk.org/guides-23.11/linux_gsg/linux_drivers.html)
 - [Virtio_user as Exception Path](https://doc.dpdk.org/guides-23.11/howto/virtio_user_as_exception_path.html)
 - [Power Management](https://doc.dpdk.org/guides-23.11/prog_guide/power_man.html)
