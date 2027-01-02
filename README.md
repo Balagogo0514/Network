@@ -17,7 +17,7 @@
 | [ARTEX 防守筆記](docs/ARTEX-Defense.md) | AI 自動化攻擊工具的現況與運作方式、攻擊技巧與常見入口、偵測徵兆、防禦清單、對外網路設備的建議、為何不要自行下載、後門副本的辨識與處理；附 2 張圖 |
 | [用 Nmap 與 ZAP 檢查自家網路設備](docs/Nmap-ZAP-Check.md) | 掃描前的準備、Nmap 的埠與弱點掃描、ZAP 測網頁管理介面、從設備內部核對、結果分級、放進發版流程；附 1 張圖 |
 | [發版安全檢查流程](docs/Release-Security-Process.md) | 把各項檢查串成流程：每個 MR、每次建置、發版前、出貨後四個時間點，發版門檻與例外核准、導入步調、發版紀錄範本；附 1 張圖 |
-| [DPDK](docs/DPDK.md) | 繞過 kernel 收送封包的原理、主要元件、記憶體為什麼要預先配置、封包的七個步驟、收送迴圈與 mbuf 洩漏（實測）、多核心分工、RSS 與 session（含 NAT）、和 Linux kernel 並存、除錯、安全注意事項、和 XDP 的比較；附 3 張圖 |
+| [DPDK](docs/DPDK.md) | 繞過 kernel 收送封包的原理、主要元件、記憶體為什麼要預先配置、封包的七個步驟、收送迴圈與 mbuf 洩漏（實測）、多核心分工、RSS 與 session（含 NAT）、和 Linux kernel 並存與 exception path、除錯、安全注意事項、和 XDP 的比較；附 4 張圖 |
 
 ---
 
