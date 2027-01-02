@@ -12,6 +12,7 @@
 - **全程傳遞的是指標**：網卡用 DMA 把封包寫進 mbuf，CPU 不需要複製內容（第 3 節）。
 - **送不出去的封包要自己釋放**。漏掉的話，緩衝區用完後會完全收不到封包（第 3.2 節，有實測）。
 - **每個核心用自己的佇列與資料**，是效能的關鍵。有狀態的功能要注意**來回兩個方向可能分到不同核心**，經過 NAT 時連對稱金鑰也沒用（第 4 節，有實測）。
+- **管理流量要經 exception path 交給 kernel**，這條路要過濾與限速，否則容易被灌爆（第 5.2 節）。
 - **kernel 的防火牆與 `tcpdump` 看不到這些封包**，過濾與抓包要另外處理（第 5、7 節）。
 
 ---
@@ -271,11 +272,55 @@ SNAT 之後兩個方向的位址根本不同，不是單純對調，對稱金鑰
 | `igb_uio`、`uio_pci_generic` | 【官方】沒有 IOMMU 保護，**本質上不安全**，只在不能用 VFIO 時使用 |
 | 分叉驅動（bifurcated），例如 mlx5 | 【官方】保留 kernel 驅動，**不要解除綁定**；仍可使用 `ethtool` 等工具 |
 
-### 5.2 交給 kernel 的流量
+### 5.2 Exception path：交給 kernel 的流量
 
-SSH、路由協定這類流量，通常要送回 kernel 處理，稱為 **exception path**。【官方】可以用 virtio-user 搭配 vhost-kernel。
+網卡交給 DPDK 之後，SSH、路由協定、DHCP 都收不到封包。**Exception path** 是一條例外通道：DPDK 不處理的封包交給 kernel，kernel 要送出的封包也從這裡交回 DPDK。
+
+![DPDK 收到封包後分成兩條路：轉送流量走快速路徑，在 DPDK 內處理後送出；目的地是設備本身的封包走例外路徑，先過濾與限速，再經虛擬介面交給 kernel，回覆沿原路回到 DPDK 送出](figures/dpdk-exception-path.svg)
+
+**哪些封包走哪條路**【整理】
+
+| 快速路徑（DPDK） | 例外路徑（kernel） |
+|---|---|
+| 轉送流量：session、NAT、查路由、QoS | 目的地是設備本身：SSH、網頁管理、SNMP |
+| 數量極多，邏輯固定 | 控制協定：BGP、OSPF、DHCP、IKE；數量少，邏輯複雜 |
+
+ARP 可以由任一邊處理，但兩邊的鄰居表要同步。
+
+**用什麼介面**
+
+| 方式 | 說明 |
+|---|---|
+| virtio-user＋vhost-net | 【官方】使用 kernel 內建的模組，支援多佇列與 TSO；由 kernel 執行緒搬資料，對輪詢核心的影響小 |
+| TAP 驅動（`net_tap`） | 【官方】在主機上建立 TAP 介面，可以用 `tcpdump` 與 Wireshark。設定最簡單，適合流量小的用途【整理】 |
+| 硬體分流（Flow Bifurcation） | 【官方】由網卡把指定的流量直接分給 kernel，軟體不必搬移封包；要看網卡的過濾功能 |
 
 > 【官方】舊文章常提到的 **KNI 已在 23.11 移除**，不要用在新的設計。
+
+**試跑結果**【實測】用 `net_tap` 建立介面，由 DPDK 程式回應 kernel 送出的 ping：kernel 送出 1 個 ARP 與 3 個 ICMP，DPDK 全部收到並回覆，兩邊的計數相符。
+
+> **`ping` 有回應，不代表經過 DPDK。** 第一次測試時，選用的 IP 剛好是主機自己的位址，回覆來自 kernel 本身，DPDK 一個封包都沒收到。測試時一定要核對虛擬介面與 DPDK 兩邊的計數。
+
+**容易出錯的地方**【整理】
+
+| 項目 | 問題 |
+|---|---|
+| 狀態同步 | kernel 的 IP、路由、ARP 改變時，DPDK 不會自動知道。常見做法是監聽 netlink，再更新快速路徑的表 |
+| checksum | kernel 可能只填一部分，等網卡補完。直接送出會被對方丟棄 |
+| MTU 與 TSO | kernel 可能送來超過 MTU 的大封包，要能分割，或關閉 TSO |
+| 連接埠狀態 | 實體網卡斷線時，虛擬介面也要跟著斷線，路由協定才會切換 |
+| 多個埠 | kernel 要知道封包從哪個埠進來，常見做法是每個埠配一個虛擬介面 |
+| 阻塞 | 搬移封包若會等待，不要放在收送核心，改由 ring 交給專用核心 |
+
+**保護例外路徑**【建議】
+
+kernel 的處理能力遠低於快速路徑。攻擊者大量送出會走例外路徑的封包，就可能**癱瘓管理功能，而轉送看起來仍然正常**。
+
+- [ ] **依類型限速**：BGP、SSH、ICMP、ARP 各有額度，避免互相排擠
+- [ ] **先過濾再轉交**：WAN 側只放行需要的協定，其他在 DPDK 就丟棄
+- [ ] **預設丟棄**：不要把不認識的封包都交給 kernel
+- [ ] **kernel 防火牆仍要設定**：進入虛擬介面的封包受它管轄，是第二道防線
+- [ ] **分開計數**：記錄每種類型轉交與丟棄的數量
 
 ### 5.3 哪些工具會失效
 
@@ -308,12 +353,20 @@ SSH、路由協定這類流量，通常要送回 kernel 處理，稱為 **except
 - **不一定要永遠空轉**：【官方】DPDK 也提供省電機制，例如空轉次數達到門檻後進入較省電的等待狀態。代價是延遲可能增加。
 - 【官方】`rte_mempool_avail_count()` 要逐一查看每個核心的快取，只供除錯使用。記錄的頻率要低，不要放進收送迴圈。
 
+**管理介面連不上，但轉送正常時**【建議】，依序檢查：
+
+1. DPDK 有沒有收到：看網卡的計數。
+2. 有沒有判斷成要轉交：看轉交與限速丟棄的計數。
+3. 虛擬介面有沒有收到：用 `ip -s link` 或 `tcpdump`。
+4. kernel 有沒有丟棄：查防火牆、路由與 `rp_filter`。
+5. **回程有沒有出去**：kernel 已經回覆，但 DPDK 沒有從虛擬介面收，或送錯了埠。這一步最常漏查。
+
 ---
 
 ## 7. 安全注意事項
 
 - **防火牆規則不會生效**：kernel 的規則管不到 DPDK 的流量，WAN 側的過濾必須由應用程式負責，並且**預設拒絕**。
-- **exception path 也是入口**：送進 kernel 的流量仍需要 kernel 防火牆保護，也要限制數量，避免管理平面被灌爆。
+- **exception path 也是入口**：要過濾、限速，並保留 kernel 防火牆，做法見第 5.2 節。
 - **解析程式直接面對外部封包**，而且常以高權限執行。讀取每一層標頭之前，都要先確認長度。
 - **使用 `vfio-pci` 並開啟 IOMMU**，限制網卡能存取的記憶體範圍。【官方】no-IOMMU 模式本質上不安全。
 
@@ -376,6 +429,7 @@ static int parse_ipv4(struct rte_mbuf *m)
 - **實測使用虛擬網卡**（`net_null` 與 `net_ring`），以 `--no-huge` 執行，只驗證程式邏輯。表中的數字**不是效能**。
 - **沒有測量記憶體配置的延遲**，也沒有使用 hugepage；第 2.2 節的 TLB 與碎片化說明來自文件。
 - **RSS 與 NAT 的結果都是軟體模擬**：用 `rte_softrss()` 計算隨機產生的連線，沒有用網卡驗證，也沒有模擬埠號用完的情況。
+- **exception path 只用 TAP 測過互通**，沒有測量效能；virtio-user 與硬體分流沒有實測。第 5.2 節的出錯情況、保護做法與第 6 節的除錯順序沒有官方依據。
 - 第 3.2 與第 7 節的程式碼是測試程式的節錄，不是完整的程式。
 - 沒有涵蓋：rte_flow、硬體卸載、加密、SR-IOV、eventdev。
 
@@ -394,6 +448,8 @@ static int parse_ipv4(struct rte_mbuf *m)
 - [System Requirements（hugepage 設定）](https://doc.dpdk.org/guides-23.11/linux_gsg/sys_reqs.html)
 - [Linux Drivers](https://doc.dpdk.org/guides-23.11/linux_gsg/linux_drivers.html)
 - [Virtio_user as Exception Path](https://doc.dpdk.org/guides-23.11/howto/virtio_user_as_exception_path.html)
+- [Tun/Tap Poll Mode Driver](https://doc.dpdk.org/guides-23.11/nics/tap.html)
+- [Flow Bifurcation](https://doc.dpdk.org/guides-23.11/howto/flow_bifurcation.html)
 - [Power Management](https://doc.dpdk.org/guides-23.11/prog_guide/power_man.html)
 - [Release 23.11](https://doc.dpdk.org/guides-23.11/rel_notes/release_23_11.html)
 

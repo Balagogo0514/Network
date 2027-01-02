@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 578" role="img" aria-labelledby="t d">
+  <title id="t">快速路徑與例外路徑</title>
+  <desc id="d">網卡收到所有封包，交給 DPDK 分類。不是給設備本身的封包走快速路徑，處理 session、NAT、查路由後由網卡送出。給設備本身的封包先經過過濾與限速，依類型分開額度，不符合的在 DPDK 直接丟棄；符合的經虛擬介面 virtio-user 或 TAP 交給 Linux kernel，再到 SSH、BGP、DHCP 等管理與控制程式。回覆經 kernel 與虛擬介面交回 DPDK，由網卡送出。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="576.8" rx="12"/>
+  <text class="t" x="320" y="32" text-anchor="middle">快速路徑與例外路徑</text>
+  <rect class="box" x="16" y="60" width="130" height="58" rx="10"/>
+  <text class="n b" x="81" y="84" text-anchor="middle">網卡收到</text>
+  <text class="n m" x="81" y="104" text-anchor="middle">所有封包</text>
+  <rect class="acc" x="180" y="60" width="170" height="58" rx="10"/>
+  <text class="n b" x="265" y="84" text-anchor="middle">DPDK 分類</text>
+  <text class="n m" x="265" y="104" text-anchor="middle">是不是給設備本身？</text>
+  <rect class="good" x="400" y="60" width="224" height="58" rx="10"/>
+  <text class="n b" x="512" y="84" text-anchor="middle">快速路徑</text>
+  <text class="n m" x="512" y="104" text-anchor="middle">session、NAT、查路由</text>
+  <rect class="box" x="400" y="158" width="224" height="58" rx="10"/>
+  <text class="n b" x="512" y="182" text-anchor="middle">網卡送出</text>
+  <text class="n m" x="512" y="202" text-anchor="middle">兩條路都從這裡出去</text>
+  <rect class="bad" x="180" y="178" width="170" height="58" rx="10"/>
+  <text class="n b" x="265" y="202" text-anchor="middle">過濾與限速</text>
+  <text class="n m" x="265" y="222" text-anchor="middle">依類型分開額度</text>
+  <rect class="box" x="180" y="276" width="170" height="58" rx="10"/>
+  <text class="n b" x="265" y="300" text-anchor="middle">虛擬介面</text>
+  <text class="n m" x="265" y="320" text-anchor="middle">virtio-user 或 TAP</text>
+  <rect class="box" x="180" y="374" width="170" height="58" rx="10"/>
+  <text class="n b" x="265" y="398" text-anchor="middle">Linux kernel</text>
+  <text class="n m" x="265" y="418" text-anchor="middle">防火牆、路由、TCP</text>
+  <rect class="box" x="180" y="472" width="170" height="58" rx="10"/>
+  <text class="n b" x="265" y="496" text-anchor="middle">管理與控制程式</text>
+  <text class="n m" x="265" y="516" text-anchor="middle">SSH、BGP、DHCP</text>
+  <path class="ln" d="M146,89 L180,89" marker-end="url(#a)"/>
+  <path class="ln" d="M350,89 L400,89" marker-end="url(#a)"/>
+  <path class="ln" d="M512,118 L512,158" marker-end="url(#a)"/>
+  <path class="ln" d="M245,118 L245,178" marker-end="url(#a)"/>
+  <path class="ln" d="M245,236 L245,276" marker-end="url(#a)"/>
+  <path class="ln" d="M245,334 L245,374" marker-end="url(#a)"/>
+  <path class="ln" d="M245,432 L245,472" marker-end="url(#a)"/>
+  <path class="ln" d="M290,472 L290,432" marker-end="url(#a)"/>
+  <path class="ln" d="M290,374 L290,334" marker-end="url(#a)"/>
+  <path class="ln" d="M350,305 L512,305 L512,216" marker-end="url(#a)"/>
+  <text class="n" x="375" y="80" text-anchor="middle">否</text>
+  <text class="n" x="234" y="152" text-anchor="end">是</text>
+  <text class="n" x="362" y="296">回覆交回 DPDK</text>
+  <rect class="bad" x="16" y="178" width="130" height="58" rx="10"/>
+  <text class="n b" x="81" y="202" text-anchor="middle">不符合的</text>
+  <text class="n m" x="81" y="222" text-anchor="middle">直接丟棄</text>
+  <path class="ln" d="M180,207 L146,207" marker-end="url(#a)"/>
+  <text class="s" x="320" y="558" text-anchor="middle">kernel 的處理能力遠低於快速路徑，所以要先過濾與限速</text>
+</svg>
