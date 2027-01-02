@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 566" role="img" aria-labelledby="t d">
+  <title id="t">一個封包在 DPDK 的七個步驟</title>
+  <desc id="d">第一步，程式把空的 mbuf 位址填進 RX ring。第二步，封包到達，網卡依 RSS 選擇 RX 佇列。第三步，網卡用 DMA 寫入 mbuf，標記 descriptor 完成。第四步，程式用 rte_eth_rx_burst 輪詢，取得一批指標。第五步，處理封包：解析、查表、改寫標頭。第六步，程式把 mbuf 填進 TX ring，沒送出的要自己釋放。第七步，網卡用 DMA 讀出並送出，mbuf 歸還 mempool，再回到第一步重複使用。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="564.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">一個封包在 DPDK 的七個步驟</text>
+  <rect class="box" x="150" y="52" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="74">1. 填入空的 mbuf</text>
+  <text class="n m" x="166" y="92">程式把位址填進 RX ring</text>
+  <text class="n b" x="130" y="82" text-anchor="end">程式</text>
+  <path class="ln" d="M320,102 L320,120" marker-end="url(#a)"/>
+  <rect class="acc" x="150" y="120" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="142">2. 封包到達</text>
+  <text class="n m" x="166" y="160">依 RSS 選擇 RX 佇列</text>
+  <text class="n b" x="130" y="150" text-anchor="end">網卡</text>
+  <path class="ln" d="M320,170 L320,188" marker-end="url(#a)"/>
+  <rect class="acc" x="150" y="188" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="210">3. DMA 寫入 mbuf</text>
+  <text class="n m" x="166" y="228">標記 descriptor 完成</text>
+  <text class="n b" x="130" y="218" text-anchor="end">網卡</text>
+  <path class="ln" d="M320,238 L320,256" marker-end="url(#a)"/>
+  <rect class="box" x="150" y="256" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="278">4. 輪詢取得一批指標</text>
+  <text class="n m" x="166" y="296">rte_eth_rx_burst()</text>
+  <text class="n b" x="130" y="286" text-anchor="end">程式</text>
+  <path class="ln" d="M320,306 L320,324" marker-end="url(#a)"/>
+  <rect class="good" x="150" y="324" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="346">5. 處理封包</text>
+  <text class="n m" x="166" y="364">解析、查表、改寫標頭</text>
+  <text class="n b" x="130" y="354" text-anchor="end">程式</text>
+  <path class="ln" d="M320,374 L320,392" marker-end="url(#a)"/>
+  <rect class="box" x="150" y="392" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="414">6. 填進 TX ring</text>
+  <text class="n m" x="166" y="432">沒送出的要自己釋放</text>
+  <text class="n b" x="130" y="422" text-anchor="end">程式</text>
+  <path class="ln" d="M320,442 L320,460" marker-end="url(#a)"/>
+  <rect class="acc" x="150" y="460" width="340" height="50" rx="10"/>
+  <text class="b" x="166" y="482">7. DMA 讀出並送出</text>
+  <text class="n m" x="166" y="500">mbuf 歸還 mempool</text>
+  <text class="n b" x="130" y="490" text-anchor="end">網卡</text>
+  <path class="ln" d="M490,485 L530,485 L530,77 L490,77" marker-end="url(#a)"/>
+  <text class="n" x="542" y="276">mbuf</text>
+  <text class="n" x="542" y="294">重複使用</text>
+  <text class="s" x="320" y="546" text-anchor="middle">全程傳遞指標，CPU 不複製封包內容；漏掉釋放，池用完就收不到封包</text>
+</svg>

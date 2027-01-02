@@ -228,3 +228,4 @@ ndiff old/wan-tcp.xml new/wan-tcp.xml
 - [Linux Audit 與 SELinux](Linux-Audit.md)：設備上的監控、反應與阻擋
 - [ARTEX 防守筆記](ARTEX-Defense.md)：AI 自動化攻擊的偵測與防禦
 - [發版安全檢查流程](Release-Security-Process.md)：何時檢查、發版門檻與紀錄
+- [DPDK](DPDK.md)：在 user space 高速收送封包的運作方式

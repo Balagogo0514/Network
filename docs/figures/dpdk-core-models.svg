@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 484" role="img" aria-labelledby="t d">
+  <title id="t">兩種多核心分工</title>
+  <desc id="d">上半部是 run-to-completion：網卡用 RSS 把封包分到三個 RX 佇列，每個佇列由一個核心負責收、處理、送，各自有自己的 session 表，再送到各自的 TX 佇列。下半部是 pipeline：接收核心從 RX 佇列取得封包，經 ring 交給兩個處理核心解析、查表、改寫，再經 ring 交給傳送核心送往 TX 佇列。同一條連線的來回兩個方向，預設可能分到不同佇列。這是整理的示意圖。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="482.8" rx="12"/>
+  <text class="t" x="320" y="30" text-anchor="middle">兩種多核心分工</text>
+  <text class="b" x="16" y="62">run-to-completion：每個核心從頭做到尾</text>
+  <rect class="acc" x="16" y="76" width="96" height="182" rx="10"/>
+  <text class="n b" x="64" y="172" text-anchor="middle">網卡 RSS</text>
+  <rect class="box" x="140" y="76" width="104" height="50" rx="10"/>
+  <text class="n b" x="192" y="106" text-anchor="middle">RX 佇列 0</text>
+  <rect class="good" x="272" y="76" width="224" height="50" rx="10"/>
+  <text class="n b" x="384" y="98" text-anchor="middle">核心 1</text>
+  <text class="n m" x="384" y="116" text-anchor="middle">收、處理、送；自己的 session 表</text>
+  <rect class="box" x="524" y="76" width="100" height="50" rx="10"/>
+  <text class="n b" x="574" y="106" text-anchor="middle">TX 佇列 0</text>
+  <path class="ln" d="M112,101 L140,101" marker-end="url(#a)"/>
+  <path class="ln" d="M244,101 L272,101" marker-end="url(#a)"/>
+  <path class="ln" d="M496,101 L524,101" marker-end="url(#a)"/>
+  <rect class="box" x="140" y="142" width="104" height="50" rx="10"/>
+  <text class="n b" x="192" y="172" text-anchor="middle">RX 佇列 1</text>
+  <rect class="good" x="272" y="142" width="224" height="50" rx="10"/>
+  <text class="n b" x="384" y="164" text-anchor="middle">核心 2</text>
+  <text class="n m" x="384" y="182" text-anchor="middle">收、處理、送；自己的 session 表</text>
+  <rect class="box" x="524" y="142" width="100" height="50" rx="10"/>
+  <text class="n b" x="574" y="172" text-anchor="middle">TX 佇列 1</text>
+  <path class="ln" d="M112,167 L140,167" marker-end="url(#a)"/>
+  <path class="ln" d="M244,167 L272,167" marker-end="url(#a)"/>
+  <path class="ln" d="M496,167 L524,167" marker-end="url(#a)"/>
+  <rect class="box" x="140" y="208" width="104" height="50" rx="10"/>
+  <text class="n b" x="192" y="238" text-anchor="middle">RX 佇列 2</text>
+  <rect class="good" x="272" y="208" width="224" height="50" rx="10"/>
+  <text class="n b" x="384" y="230" text-anchor="middle">核心 3</text>
+  <text class="n m" x="384" y="248" text-anchor="middle">收、處理、送；自己的 session 表</text>
+  <rect class="box" x="524" y="208" width="100" height="50" rx="10"/>
+  <text class="n b" x="574" y="238" text-anchor="middle">TX 佇列 2</text>
+  <path class="ln" d="M112,233 L140,233" marker-end="url(#a)"/>
+  <path class="ln" d="M244,233 L272,233" marker-end="url(#a)"/>
+  <path class="ln" d="M496,233 L524,233" marker-end="url(#a)"/>
+  <text class="b" x="16" y="296">pipeline：各核心負責一段，用 ring 傳遞</text>
+  <rect class="box" x="16" y="346" width="92" height="50" rx="10"/>
+  <text class="n b" x="62" y="376" text-anchor="middle">RX 佇列</text>
+  <rect class="good" x="132" y="346" width="104" height="50" rx="10"/>
+  <text class="n b" x="184" y="368" text-anchor="middle">接收核心</text>
+  <text class="n m" x="184" y="386" text-anchor="middle">只負責收</text>
+  <rect class="good" x="292" y="312" width="150" height="50" rx="10"/>
+  <text class="n b" x="367" y="334" text-anchor="middle">處理核心 1</text>
+  <text class="n m" x="367" y="352" text-anchor="middle">解析、查表、改寫</text>
+  <rect class="good" x="292" y="380" width="150" height="50" rx="10"/>
+  <text class="n b" x="367" y="402" text-anchor="middle">處理核心 2</text>
+  <text class="n m" x="367" y="420" text-anchor="middle">解析、查表、改寫</text>
+  <rect class="good" x="498" y="346" width="126" height="50" rx="10"/>
+  <text class="n b" x="561" y="368" text-anchor="middle">傳送核心</text>
+  <text class="n m" x="561" y="386" text-anchor="middle">送往 TX 佇列</text>
+  <path class="ln" d="M108,371 L132,371" marker-end="url(#a)"/>
+  <path class="ln" d="M236,365 L292,339" marker-end="url(#a)"/>
+  <path class="ln" d="M236,377 L292,403" marker-end="url(#a)"/>
+  <path class="ln" d="M442,339 L498,365" marker-end="url(#a)"/>
+  <path class="ln" d="M442,403 L498,377" marker-end="url(#a)"/>
+  <text class="n" x="264" y="336" text-anchor="middle">ring</text>
+  <text class="n" x="470" y="336" text-anchor="middle">ring</text>
+  <text class="s" x="320" y="464" text-anchor="middle">注意：同一條連線的來回兩個方向，預設可能分到不同佇列</text>
+</svg>
