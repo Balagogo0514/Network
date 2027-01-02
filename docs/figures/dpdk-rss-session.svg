@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-labelledby="t d">
+  <title id="t">SNAT 之後，回程封包落在哪個核心</title>
+  <desc id="d">去程：LAN 側收到 192.168.1.10 埠 50000 的封包，RSS 分到核心 1，核心 1 建立 session 並做 SNAT。回程，隨意選埠號時：WAN 側收到目的埠 31234 的封包，RSS 分到核心 3，核心 3 查不到 session。回程，用 Predictable RSS 挑選埠號時：RSS 分到核心 1，找到 session。核心編號是示意。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="398.8" rx="12"/>
+  <text class="t" x="320" y="32" text-anchor="middle">SNAT 之後，回程封包落在哪個核心</text>
+  <text class="b" x="16" y="64">去程：建立 session</text>
+  <rect class="box" x="16" y="76" width="180" height="58" rx="10"/>
+  <text class="n b" x="106" y="100" text-anchor="middle">LAN 側收到</text>
+  <text class="n m" x="106" y="120" text-anchor="middle">192.168.1.10:50000</text>
+  <rect class="acc" x="230" y="76" width="160" height="58" rx="10"/>
+  <text class="n b" x="310" y="100" text-anchor="middle">RSS</text>
+  <text class="n m" x="310" y="120" text-anchor="middle">落在核心 1</text>
+  <rect class="good" x="424" y="76" width="200" height="58" rx="10"/>
+  <text class="n b" x="524" y="100" text-anchor="middle">核心 1</text>
+  <text class="n m" x="524" y="120" text-anchor="middle">建立 session，做 SNAT</text>
+  <path class="ln" d="M196,105 L230,105" marker-end="url(#a)"/>
+  <path class="ln" d="M390,105 L424,105" marker-end="url(#a)"/>
+  <text class="b" x="16" y="172">回程：隨意選埠號</text>
+  <rect class="box" x="16" y="184" width="180" height="58" rx="10"/>
+  <text class="n b" x="106" y="208" text-anchor="middle">WAN 側收到</text>
+  <text class="n m" x="106" y="228" text-anchor="middle">目的埠 31234</text>
+  <rect class="acc" x="230" y="184" width="160" height="58" rx="10"/>
+  <text class="n b" x="310" y="208" text-anchor="middle">RSS</text>
+  <text class="n m" x="310" y="228" text-anchor="middle">落在核心 3</text>
+  <rect class="bad" x="424" y="184" width="200" height="58" rx="10"/>
+  <text class="n b" x="524" y="208" text-anchor="middle">核心 3</text>
+  <text class="n m" x="524" y="228" text-anchor="middle">查不到 session</text>
+  <path class="ln" d="M196,213 L230,213" marker-end="url(#a)"/>
+  <path class="ln" d="M390,213 L424,213" marker-end="url(#a)"/>
+  <text class="b" x="16" y="280">回程：用 Predictable RSS 挑選埠號</text>
+  <rect class="box" x="16" y="292" width="180" height="58" rx="10"/>
+  <text class="n b" x="106" y="316" text-anchor="middle">WAN 側收到</text>
+  <text class="n m" x="106" y="336" text-anchor="middle">目的埠經過挑選</text>
+  <rect class="acc" x="230" y="292" width="160" height="58" rx="10"/>
+  <text class="n b" x="310" y="316" text-anchor="middle">RSS</text>
+  <text class="n m" x="310" y="336" text-anchor="middle">落在核心 1</text>
+  <rect class="good" x="424" y="292" width="200" height="58" rx="10"/>
+  <text class="n b" x="524" y="316" text-anchor="middle">核心 1</text>
+  <text class="n m" x="524" y="336" text-anchor="middle">找到 session</text>
+  <path class="ln" d="M196,321 L230,321" marker-end="url(#a)"/>
+  <path class="ln" d="M390,321 L424,321" marker-end="url(#a)"/>
+  <text class="s" x="320" y="380" text-anchor="middle">每個核心各有自己的 session 表；核心編號與埠號是示意</text>
+</svg>
