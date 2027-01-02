@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 366" role="img" aria-labelledby="t d">
+  <title id="t">mbuf 的記憶體配置與多段串接</title>
+  <desc id="d">每個 mbuf 是一塊連續記憶體，依序是物件標頭 64 byte、mbuf 結構 128 byte、headroom 128 byte、封包資料、tailroom；後三者屬於 2,176 byte 的緩衝區。第一段的 data_len 是 1,000，用 next 指標串接第二段，第二段的 data_len 是 500。第一段的 pkt_len 是 1,500，nb_segs 是 2。寬度沒有依比例繪製。</desc>
+  <style>
+    svg { --bg:#ffffff; --fg:#1c2330; --muted:#5b6678; --line:#c9cfda; --accent:#2f5fd0; --warn:#b4531a; --good:#1f7a4d; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#161b22; --fg:#e6e9ef; --muted:#9aa4b5; --line:#39414f; --accent:#8fb0ff; --warn:#e5a06a; --good:#5cc796; }
+    }
+    text { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif; fill: var(--fg); font-size: 12.5px; }
+    .m { fill: var(--muted); }
+    .s { fill: var(--muted); font-size: 11px; }
+    .n { font-size: 11.5px; }
+    .b { font-weight: 700; }
+    .t { font-size: 15px; font-weight: 700; }
+    .frame { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.2; }
+    .acc { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 1.2; }
+    .bad { fill: var(--warn); fill-opacity: .12; stroke: var(--warn); stroke-width: 1.2; }
+    .good { fill: var(--good); fill-opacity: .12; stroke: var(--good); stroke-width: 1.2; }
+    .ln { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .ar { fill: var(--muted); }
+  </style>
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="ar" d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <rect class="frame" x="0.6" y="0.6" width="638.8" height="364.8" rx="12"/>
+  <text class="t" x="320" y="32" text-anchor="middle">mbuf 的記憶體配置與多段串接</text>
+  <text class="b" x="16" y="64" text-anchor="start">第一段</text>
+  <rect class="box" x="16" y="76" width="90" height="58" rx="6"/>
+  <text class="n b" x="61" y="100" text-anchor="middle">物件標頭</text>
+  <text class="n m" x="61" y="120" text-anchor="middle">64 byte</text>
+  <rect class="acc" x="106" y="76" width="120" height="58" rx="6"/>
+  <text class="n b" x="166" y="100" text-anchor="middle">mbuf 結構</text>
+  <text class="n m" x="166" y="120" text-anchor="middle">128 byte</text>
+  <rect class="box" x="226" y="76" width="110" height="58" rx="6"/>
+  <text class="n b" x="281" y="100" text-anchor="middle">headroom</text>
+  <text class="n m" x="281" y="120" text-anchor="middle">128 byte</text>
+  <rect class="good" x="336" y="76" width="168" height="58" rx="6"/>
+  <text class="n b" x="420" y="100" text-anchor="middle">封包資料</text>
+  <text class="n m" x="420" y="120" text-anchor="middle">data_len = 1,000</text>
+  <rect class="box" x="504" y="76" width="120" height="58" rx="6"/>
+  <text class="n b" x="564" y="100" text-anchor="middle">tailroom</text>
+  <text class="n m" x="564" y="120" text-anchor="middle">剩餘空間</text>
+  <path class="ln" d="M226,140 L226,146 L624,146 L624,140"/>
+  <text class="n m" x="425.0" y="164" text-anchor="middle">緩衝區 2,176 byte（預設）</text>
+  <path class="ln" d="M166,134 L166,222" marker-end="url(#a)"/>
+  <text class="n" x="176" y="196" text-anchor="start">next</text>
+  <text class="b" x="16" y="212" text-anchor="start">第二段</text>
+  <rect class="box" x="16" y="224" width="90" height="58" rx="6"/>
+  <text class="n b" x="61" y="248" text-anchor="middle">物件標頭</text>
+  <text class="n m" x="61" y="268" text-anchor="middle">64 byte</text>
+  <rect class="acc" x="106" y="224" width="120" height="58" rx="6"/>
+  <text class="n b" x="166" y="248" text-anchor="middle">mbuf 結構</text>
+  <text class="n m" x="166" y="268" text-anchor="middle">128 byte</text>
+  <rect class="box" x="226" y="224" width="110" height="58" rx="6"/>
+  <text class="n b" x="281" y="248" text-anchor="middle">headroom</text>
+  <text class="n m" x="281" y="268" text-anchor="middle">128 byte</text>
+  <rect class="good" x="336" y="224" width="168" height="58" rx="6"/>
+  <text class="n b" x="420" y="248" text-anchor="middle">封包資料</text>
+  <text class="n m" x="420" y="268" text-anchor="middle">data_len = 500</text>
+  <rect class="box" x="504" y="224" width="120" height="58" rx="6"/>
+  <text class="n b" x="564" y="248" text-anchor="middle">tailroom</text>
+  <text class="n m" x="564" y="268" text-anchor="middle">剩餘空間</text>
+  <text class="b" x="320" y="318" text-anchor="middle">第一段的 pkt_len = 1,500，nb_segs = 2</text>
+  <text class="s" x="320" y="344" text-anchor="middle">檢查第一段能讀多少，要用 data_len，不是 pkt_len</text>
+</svg>
