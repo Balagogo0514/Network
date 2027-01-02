@@ -1,0 +1,273 @@
+# DPDK：在 user space 高速收送封包的運作方式
+
+> 資料日期：2027-01-02  
+> 資料來源：DPDK **23.11.7** 官方文件與標頭檔（取自 Ubuntu 套件庫），加上在 x86-64 容器內以虛擬網卡試跑。  
+> 讀法：**【官方】** 取自上述文件；**【整理】** 是我的歸納；**【實測】** 是實際執行的結果；**【建議】** 是我的建議；**【未驗證】** 沒有查證。  
+> ⚠️ 沒有使用真實網卡，**沒有測量效能**。其他版本的 API 與工具可能不同。
+
+## 先看結論
+
+- **DPDK 讓應用程式繞過 Linux kernel，直接從網卡收送封包**。做法是輪詢、預先配置記憶體、批次處理（第 1、2 節）。
+- **全程傳遞的是指標**：網卡用 DMA 把封包寫進 mbuf，CPU 不需要複製內容（第 3 節）。
+- **送不出去的封包要自己釋放**。漏掉的話，緩衝區用完後會完全收不到封包（第 3.2 節，有實測）。
+- **每個核心用自己的佇列與資料**，是效能的關鍵。有狀態的功能要注意**來回兩個方向可能分到不同核心**（第 4 節，有實測）。
+- **kernel 的防火牆與 `tcpdump` 看不到這些封包**，過濾與抓包要另外處理（第 5、7 節）。
+
+---
+
+## 1. 為什麼需要 DPDK
+
+【整理】10GbE 滿載收 64 byte 的封包時，每秒約 1,488 萬個，**每個只有約 67 ns**。以 3 GHz 的 CPU 計算，大約 200 個週期。
+
+| 一般 kernel 網路的成本 | DPDK 的做法 |
+|---|---|
+| 中斷與 context switch | 輪詢 descriptor，不使用中斷（連線狀態變化除外）【官方】 |
+| 每個封包配置記憶體 | 啟動時預先配置好緩衝區的池 |
+| kernel 與應用程式之間複製 | 網卡用 DMA 直接寫入應用程式的記憶體 |
+| 逐一處理 | 一次處理一批，分攤每個封包的成本【官方】 |
+| 多核心競爭同一把鎖 | 每個核心使用自己的佇列【官方】 |
+| 4 KB 分頁造成大量 TLB miss | 使用 hugepage，例如 2 MB 或 1 GB【官方】 |
+
+kernel 也有批次輪詢（NAPI）等最佳化，實際差距取決於封包大小與用途。
+
+---
+
+## 2. 主要元件
+
+| 元件 | 作用 |
+|---|---|
+| **EAL** | 初始化環境：配置 hugepage、綁定核心、尋找網卡 |
+| **PMD** | 在 user space 執行的網卡驅動，以輪詢方式收送 |
+| **mbuf** | 存放封包的緩衝區與描述資料。大封包可以用多個 mbuf 串起來【官方】 |
+| **mempool** | 固定大小物件的池。每個核心有自己的快取，減少存取共用 ring 的次數【官方】 |
+| **ring** | 固定大小的 FIFO 佇列，用來在核心之間傳遞指標【官方】 |
+| **hash、LPM、ACL** | 查 session、路由與規則 |
+
+兩個容易忽略的限制【官方】：
+
+- **ring 的預設模式不能被搶佔**。同一個核心上若有多個執行緒同時存取同一個 ring，不能使用 `SCHED_FIFO` 或 `SCHED_RR`。mempool 預設以 ring 實作，所以也受影響。
+- mempool 的每核心快取會**保留一些閒置的緩衝區**，計算池的大小時要算進去。
+
+---
+
+## 3. 封包怎麼走
+
+### 3.1 從收到送
+
+![一個封包在 DPDK 的七個步驟：程式先把空的 mbuf 填進 RX ring，網卡依 RSS 選佇列並用 DMA 寫入 mbuf，核心輪詢取得一批指標，應用程式處理，把 mbuf 填進 TX ring，網卡送出後歸還 mempool](figures/dpdk-packet-path.svg)
+
+1. 程式先把空的 mbuf 位址填進 RX descriptor ring。
+2. 封包到達，網卡依 RSS 的雜湊值選擇 RX 佇列。
+3. 網卡用 DMA 把封包寫進 mbuf，並標記 descriptor 已完成。
+4. 核心輪詢 `rte_eth_rx_burst()`，取得一批 mbuf 的指標。
+5. 應用程式解析、查表、改寫標頭。mbuf 前面預留了空間（預設 128 byte），加上通道標頭時不必搬動內容。
+6. `rte_eth_tx_burst()` 把 mbuf 的位址填進 TX ring。
+7. 網卡送出之後，mbuf 歸還 mempool，可以再次使用。
+
+### 3.2 收送迴圈，以及最常見的錯誤
+
+```c
+struct rte_mbuf *pkts[32];
+
+while (!quit) {
+    uint16_t n = rte_eth_rx_burst(rx_port, queue, pkts, 32);
+    if (n == 0)
+        continue;
+
+    for (uint16_t i = 0; i < n; i++)
+        process(pkts[i]);
+
+    uint16_t sent = rte_eth_tx_burst(tx_port, queue, pkts, n);
+    while (sent < n)
+        rte_pktmbuf_free(pkts[sent++]);   /* 沒送出的要自己釋放 */
+}
+```
+
+`rte_eth_tx_burst()` 回傳**實際接受的數量**。TX ring 滿的時候會少於 `n`，剩下的仍屬於程式，必須釋放或稍後重送。
+
+【實測】讓 TX 端塞滿，迴圈執行 10 萬次，mempool 有 4,095 個 mbuf：
+
+| | 收到的封包 | 收不到封包的次數 |
+|---|---|---|
+| 有釋放 | 3,200,000 | 0 |
+| **沒有釋放** | **4,064** | **99,873** |
+
+漏掉釋放時，程式**沒有當機，也沒有錯誤訊息**，只是再也收不到封包，所以很難察覺。
+
+---
+
+## 4. 多核心怎麼分工
+
+![兩種多核心分工：run-to-completion 由 RSS 把封包分到各佇列，每個核心從收到送全部做完；pipeline 由接收核心取得封包，經 ring 交給處理核心，再交給傳送核心](figures/dpdk-core-models.svg)
+
+| 模式 | 做法 | 適合 |
+|---|---|---|
+| **run-to-completion** | 同一個核心完成收、處理、送【官方】 | 處理較單純，希望延遲低 |
+| **pipeline** | 一個核心接收，經 ring 交給其他核心處理【官方】 | 處理複雜，或某個階段特別重 |
+
+- **多個核心不要共用同一個收送佇列**，否則需要上鎖，效能會下降【官方】。
+- 核心、記憶體與網卡最好在**同一個 NUMA 節點**【官方】。
+
+### 4.1 RSS 與連線狀態
+
+RSS 讓同一個方向的同一條連線固定進同一個佇列，所以每個核心可以保有自己的 session 表，不用上鎖。**但是來回兩個方向的雜湊值通常不同。**
+
+【實測】用軟體計算 1,000 條 TCP 連線，分到 4 個佇列：
+
+| RSS 金鑰 | 來回分到同一個佇列 |
+|---|---|
+| 常見的預設金鑰 | 250 條（25%） |
+| 對稱金鑰（`6d5a` 重複） | 1,000 條（100%） |
+
+防火牆、NAT 這類需要看到雙向封包的功能，要使用對稱的 RSS 設定，或把封包轉交給負責的核心。
+
+- **NAT 會改變位址**，轉換前後的雜湊值不同，對稱金鑰也無法解決，要另外設計【整理】。
+- **IP 分片**的後續片段沒有 TCP/UDP 埠號，可能分到不同佇列【整理】。
+- **單一的大流量只會用到一個核心**，增加核心沒有幫助【整理】。
+- 網卡是否支援自訂金鑰，要看驅動程式。
+
+---
+
+## 5. 和 Linux kernel 並存
+
+### 5.1 網卡的綁定
+
+| 方式 | 說明 |
+|---|---|
+| `vfio-pci` | 【官方】建議在所有情況下優先使用。網卡交給 DPDK 後，kernel 就看不到它 |
+| `igb_uio`、`uio_pci_generic` | 【官方】沒有 IOMMU 保護，**本質上不安全**，只在不能用 VFIO 時使用 |
+| 分叉驅動（bifurcated），例如 mlx5 | 【官方】保留 kernel 驅動，**不要解除綁定**；仍可使用 `ethtool` 等工具 |
+
+### 5.2 交給 kernel 的流量
+
+SSH、路由協定這類流量，通常要送回 kernel 處理，稱為 **exception path**。【官方】可以用 virtio-user 搭配 vhost-kernel。
+
+> 【官方】舊文章常提到的 **KNI 已在 23.11 移除**，不要用在新的設計。
+
+### 5.3 哪些工具會失效
+
+【整理】交給 DPDK 的流量不經過 kernel 的協定堆疊：
+
+| 原本的工具 | 改用 |
+|---|---|
+| `tcpdump` | `dpdk-dumpcap`，輸出 pcapng 檔，可以用 Wireshark 開啟【官方】 |
+| `ip -s link`、`ethtool -S` | `dpdk-proc-info` 的 `--stats`、`--xstats`【官方】 |
+| `iptables`、`nftables` | 在應用程式內實作過濾 |
+| `ss`、`netstat` | 由應用程式提供 session 的查詢功能 |
+
+【官方】前兩個工具以 secondary process 執行，要和主程式使用相同版本的 DPDK。抓包還需要**主程式先初始化抓包框架**，內建的程式只有 `dpdk-testpmd` 做了這件事，自己的程式要另外加上。
+
+---
+
+## 6. 效能與除錯
+
+| 現象 | 先查什麼 |
+|---|---|
+| `imissed` 增加 | 【官方】RX 佇列已滿，被網卡丟棄。通常是 CPU 來不及取走 |
+| `rx_nombuf` 增加 | 【官方】接收時配置 mbuf 失敗。可能是池太小，或有洩漏 |
+| 執行一段時間後收不到封包 | mbuf 洩漏（第 3.2 節）。定期記錄 `rte_mempool_avail_count()`，看是否持續下降 |
+| 效能忽高忽低 | 核心沒有隔離，或記憶體跨 NUMA 節點 |
+| 改寫封包後當機或內容錯亂 | 釋放後仍在使用，或沒有檢查長度 |
+
+- **核心隔離**：【官方】可用 kernel 參數 `isolcpus`、`nohz_full`、`irqaffinity`，減少其他工作干擾。
+- **CPU 使用率不能代表負載**：單純的輪詢迴圈沒有封包也會用滿核心。要看每次取得幾個封包，以及空轉的比例。
+- **不一定要永遠空轉**：【官方】DPDK 也提供省電機制，例如空轉次數達到門檻後進入較省電的等待狀態。代價是延遲可能增加。
+- 【官方】`rte_mempool_avail_count()` 要逐一查看每個核心的快取，只供除錯使用。記錄的頻率要低，不要放進收送迴圈。
+
+---
+
+## 7. 安全注意事項
+
+- **防火牆規則不會生效**：kernel 的規則管不到 DPDK 的流量，WAN 側的過濾必須由應用程式負責，並且**預設拒絕**。
+- **exception path 也是入口**：送進 kernel 的流量仍需要 kernel 防火牆保護，也要限制數量，避免管理平面被灌爆。
+- **解析程式直接面對外部封包**，而且常以高權限執行。讀取每一層標頭之前，都要先確認長度。
+- **使用 `vfio-pci` 並開啟 IOMMU**，限制網卡能存取的記憶體範圍。【官方】no-IOMMU 模式本質上不安全。
+
+檢查 IPv4 標頭的寫法：
+
+```c
+static int parse_ipv4(struct rte_mbuf *m)
+{
+    if (rte_pktmbuf_data_len(m) <
+        sizeof(struct rte_ether_hdr) + sizeof(struct rte_ipv4_hdr))
+        return -1;
+
+    struct rte_ether_hdr *eth = rte_pktmbuf_mtod(m, struct rte_ether_hdr *);
+    if (eth->ether_type != rte_cpu_to_be_16(RTE_ETHER_TYPE_IPV4))
+        return -2;
+
+    struct rte_ipv4_hdr *ip = (struct rte_ipv4_hdr *)(eth + 1);
+    uint16_t hl = rte_ipv4_hdr_len(ip);        /* 由封包內容決定，不可信任 */
+    if (hl < sizeof(*ip) || rte_pktmbuf_data_len(m) < sizeof(*eth) + hl)
+        return -3;
+
+    return 0;
+}
+```
+
+- 【實測】太短的封包、標頭長度欄位過大或過小，都會被拒絕；正常的標頭可以通過。
+- 這裡用 `data_len`（單一區段的長度），不是 `pkt_len`（整個封包的長度）。封包由多個 mbuf 串成時，用 `pkt_len` 檢查會**誤以為資料都在第一段**，造成越界讀取。
+- 範例沒有檢查總長度欄位、VLAN、分片與 checksum，實際使用要補上。
+
+這類解析程式很適合做模糊測試，見 [模糊測試](Fuzzing-Methods-and-Tools.md)。
+
+---
+
+## 8. 和其他方案比較
+
+【整理】【未驗證】
+
+| | DPDK | XDP／AF_XDP | kernel 網路 |
+|---|---|---|---|
+| 位置 | user space，繞過 kernel | 在 kernel 驅動層處理，或轉交 user space | kernel 協定堆疊 |
+| 效能 | 通常最高 | 高 | 一般 |
+| CPU | 通常獨佔核心 | 可以依中斷執行 | 依負載 |
+| 既有 Linux 工具 | 大多不能直接用 | 部分可用 | 都可用 |
+| TCP 協定堆疊 | 沒有，要自行整合 | 放行的封包仍走 kernel | 完整 |
+| 適合 | 專用網路設備、虛擬網路功能 | 過濾、DDoS 防護、負載平衡 | 一般伺服器 |
+
+【官方】兩者也可以搭配：DPDK 有 AF_XDP 的驅動，網卡不必交出給 VFIO。
+
+【建議】先問三件事：
+
+1. kernel 網路或 XDP 真的不夠快嗎？先測量再決定。
+2. 能不能長期撥出專用的核心與記憶體？小型設備負擔較重。
+3. 團隊能不能自己維護過濾、除錯與管理流量的部分？
+
+---
+
+## 9. 限制
+
+- **沒有使用真實網卡**，DMA、RSS 硬體、VFIO 與 NUMA 的行為都沒有實測。
+- **實測使用虛擬網卡**（`net_null` 與 `net_ring`），以 `--no-huge` 執行，只驗證程式邏輯。表中的數字**不是效能**。
+- RSS 是用 `rte_softrss()` 在軟體計算，只測了一組連線的樣本。
+- 第 3.2 與第 7 節的程式碼是測試程式的節錄，不是完整的程式。
+- 沒有涵蓋：rte_flow、硬體卸載、加密、SR-IOV、eventdev。
+
+---
+
+## 10. 參考
+
+**【官方】DPDK 23.11 文件**（以套件內的同版本文件閱讀，下列網址沒有開啟）
+
+- [Poll Mode Driver](https://doc.dpdk.org/guides-23.11/prog_guide/poll_mode_drv.html)
+- [Mbuf Library](https://doc.dpdk.org/guides-23.11/prog_guide/mbuf_lib.html)
+- [Mempool Library](https://doc.dpdk.org/guides-23.11/prog_guide/mempool_lib.html)
+- [Ring Library](https://doc.dpdk.org/guides-23.11/prog_guide/ring_lib.html)
+- [Environment Abstraction Layer](https://doc.dpdk.org/guides-23.11/prog_guide/env_abstraction_layer.html)
+- [Linux Drivers](https://doc.dpdk.org/guides-23.11/linux_gsg/linux_drivers.html)
+- [Virtio_user as Exception Path](https://doc.dpdk.org/guides-23.11/howto/virtio_user_as_exception_path.html)
+- [Power Management](https://doc.dpdk.org/guides-23.11/prog_guide/power_man.html)
+- [Release 23.11](https://doc.dpdk.org/guides-23.11/rel_notes/release_23_11.html)
+
+**本筆記庫**
+
+- [Nginx 架構總覽](Nginx-Arch.md)：反向代理與網頁伺服器的運作原理
+- [網路安全檢查](Network-Security-Checklist.md)：核心原則、CWE Top 25 與 OWASP Top 10
+- [CWE Top 25 的 MR 審查](CWE-Top25-Review-Process.md)：合併程式碼之前的審查流程
+- [模糊測試](Fuzzing-Methods-and-Tools.md)：找記憶體越界與異常輸入的問題
+- [嵌入式 Linux 安全檢查](Embedded-Linux-Security-Checklist.md)：檢查項目、出貨清單與檢測工具
+- [Linux Audit 與 SELinux](Linux-Audit.md)：設備上的監控、反應與阻擋
+- [ARTEX 防守筆記](ARTEX-Defense.md)：AI 自動化攻擊的偵測與防禦
+- [用 Nmap 與 ZAP 檢查自家網路設備](Nmap-ZAP-Check.md)：從外部掃描與測試網頁介面
+- [發版安全檢查流程](Release-Security-Process.md)：何時檢查、發版門檻與紀錄
